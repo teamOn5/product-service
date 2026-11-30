@@ -5,7 +5,7 @@ on:
     branches: [ "main" ]
 
 env:
-  SERVICE_NAME: order-service
+  SERVICE_NAME: product-service
 
 permissions:
   contents: read
