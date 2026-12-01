@@ -4,11 +4,13 @@ import com.teamon5.livepick.cart.domain.CartReadModel;
 import com.teamon5.livepick.cart.domain.CartReadModel.CartView;
 import com.teamon5.livepick.cart.domain.CartReadModel.Coupon;
 import com.teamon5.livepick.cart.domain.CartReadModel.Item;
-import com.teamon5.livepick.cart.infrastructure.CartQueryStore;
+import com.teamon5.livepick.cart.domain.CartReadModel.Product;
+import com.teamon5.livepick.cart.domain.CartReadModel.Shop;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +20,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class CartQueryService {
-  private final CartQueryStore store;
+  public interface QueryPort {
+    List<Item> items(String memberId);
+    List<Shop> shops(String memberId);
+    Map<String, Product> products(List<String> optionIds);
+    List<Coupon> coupons(String memberId, long shopId);
+  }
+
+  private final QueryPort store;
 
   @Transactional(readOnly = true)
   public CartView get(String memberId) {

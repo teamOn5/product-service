@@ -1,5 +1,6 @@
 package com.teamon5.livepick.cart.infrastructure;
 
+import com.teamon5.livepick.cart.application.CartQueryService.QueryPort;
 import com.teamon5.livepick.cart.domain.CartReadModel.Coupon;
 import com.teamon5.livepick.cart.domain.CartReadModel.Item;
 import com.teamon5.livepick.cart.domain.CartReadModel.Product;
@@ -12,7 +13,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
-public class CartQueryStore {
+public class CartQueryStore implements QueryPort {
   private static final String CATALOG =
       """
       select o.combination_uuid as option_uuid, o.combination_name as option_label,
