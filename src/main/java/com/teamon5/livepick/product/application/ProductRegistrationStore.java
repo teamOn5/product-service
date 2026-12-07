@@ -11,7 +11,8 @@ public interface ProductRegistrationStore {
   enum Failure {
     SHOP_ACCESS_DENIED,
     CATEGORY_UNAVAILABLE,
-    REQUEST_KEY_REUSED
+    REQUEST_KEY_REUSED,
+    REFERENCE_SERVICE_UNAVAILABLE
   }
 
   final class Rejected extends RuntimeException {
@@ -19,6 +20,11 @@ public interface ProductRegistrationStore {
 
     public Rejected(Failure reason) {
       super(reason.name());
+      this.reason = reason;
+    }
+
+    public Rejected(Failure reason, Throwable cause) {
+      super(reason.name(), cause);
       this.reason = reason;
     }
 

@@ -52,6 +52,9 @@ public class ProductRegistrationController {
             new ResponseStatusException(HttpStatus.BAD_REQUEST, "선택할 수 없는 카테고리입니다.");
         case REQUEST_KEY_REUSED ->
             new ResponseStatusException(HttpStatus.CONFLICT, "이미 다른 등록에 사용한 요청 키입니다.");
+        case REFERENCE_SERVICE_UNAVAILABLE ->
+            new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "쇼핑몰 또는 카테고리 정보를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.", ex);
       };
     }
   }

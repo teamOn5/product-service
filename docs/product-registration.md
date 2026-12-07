@@ -6,7 +6,7 @@
 
 `POST /api/product/shops/{shopId}/products`
 
-인증된 쇼핑몰 소유자가 호출한다. `Idempotency-Key` 헤더는 영문자, 숫자, 점, 밑줄, 콜론, 하이픈을 포함할 수 있으며 길이는 1~100자다. 클라이언트는 동일 등록을 재시도할 때 같은 키를 보낸다.
+인증된 쇼핑몰 소유자가 호출한다. 경로의 `shopId`는 쇼핑몰 공개 UUID다. `Idempotency-Key` 헤더는 영문자, 숫자, 점, 밑줄, 콜론, 하이픈을 포함할 수 있으며 길이는 1~100자다. 클라이언트는 동일 등록을 재시도할 때 같은 키를 보낸다.
 
 ```json
 {
@@ -28,10 +28,12 @@
 | 401 | 서버가 인증한 판매자 정보가 필요하다. |
 | 403 | 해당 쇼핑몰에 상품을 등록할 권한이 없다. |
 | 409 | 같은 판매자가 같은 쇼핑몰에서 동일 요청 키를 다른 상품 정보로 사용했다. |
+| 503 | 쇼핑몰·카테고리 서비스의 정상 응답을 확인할 수 없어 등록을 중단했다. |
 
 ## DB와 연동 확인
 
-- [DB 변경안](product-registration-schema.sql)은 통합 SQL `live_pick_completed (3).sql`의 `product`에 적용하는 검토용 SQL이다. 기존 상품의 쇼핑몰을 확인할 수 있을 때만 값을 이관한다. 쇼핑몰 테이블이 같은 DB에 있고 이관이 끝나면 주석의 역참조 제약을 적용할 수 있다.
+- `01-product-db-ddl.sql`은 상품 원본과 목록에 `shop_uuid`를 사용한다. 원본 DDL에는 중복 요청 방지 컬럼이 없으므로 [DB 변경안](product-registration-schema.sql)을 함께 적용한다. 이전 `shop_id` 기반 변경안을 이미 적용한 DB는 쇼핑몰 UUID와 기존 요청 키를 보존하는 별도 데이터 이관이 필요하다.
 - MySQL의 유일 제약이 중복 저장을 막는다. 기존 요청을 재조회할 때는 등록 당시의 요청 지문을 비교하며, 상품이 이후에 수정되거나 소프트 삭제되어도 기존 키를 재사용해 새 상품을 만들지 않는다. 상품과 상품 목록 반영은 같은 트랜잭션으로 처리한다.
-- `shop`, `shop_admin`, `product_category`, `product_list_read`가 같은 DB에 있다는 전제다. 판매자 목록은 소유한 쇼핑몰의 비노출 상품도 조회할 수 있어야 한다. 팀이 확정한 판매 상태 코드와 인증 방식, API 경로를 확인한다.
+- 쇼핑몰 서비스의 `GET /api/v1/seller/shop/{shopUuid}`로 활성 쇼핑몰의 소유자 여부를 확인한다. `X-User-UUID`는 상품 서비스가 인증한 판매자 정보에서 만든다. 카테고리 서비스의 `GET /api/v1/categories/{categoryUuid}`로 활성 카테고리를 확인한다. 상품 DB에는 쇼핑몰·카테고리 테이블과의 조인이 없다.
+- API 활성화 시 `livepick.product.registration.shop-base-url`과 `livepick.product.registration.category-base-url`에 각 서비스의 신뢰할 수 있는 내부 주소를 설정한다. 외부 요청에서 주소를 받지 않는다. 판매자 목록은 소유한 쇼핑몰의 비노출 상품도 조회할 수 있어야 한다.
 - 배포 전에 마이그레이션과 인증을 확인하고 MySQL에서 동시 중복 요청과 목록 반영 실패 시 롤백을 검증한다. `livepick.product.registration.enabled`는 기본 비활성이다.
