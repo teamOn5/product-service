@@ -12,7 +12,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
-final class ProductRegistrationReferences {
+public final class ProductRegistrationReferences {
   private final RestClient shopClient;
   private final RestClient categoryClient;
 
@@ -21,7 +21,7 @@ final class ProductRegistrationReferences {
     this.categoryClient = categoryClient;
   }
 
-  String authorizedShopName(UUID sellerId, UUID shopId) {
+  public String authorizedShopName(UUID sellerId, UUID shopId) {
     try {
       var response = shopClient.get()
           .uri("/api/v1/seller/shop/{shopUuid}", shopId)
@@ -50,7 +50,7 @@ final class ProductRegistrationReferences {
     }
   }
 
-  String activeCategoryName(UUID categoryId) {
+  public String activeCategoryName(UUID categoryId) {
     try {
       var response = categoryClient.get()
           .uri("/api/v1/categories/{categoryUuid}", categoryId)

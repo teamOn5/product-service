@@ -11,6 +11,7 @@ public record ProductRegistration(
     SaleStatus saleStatus) {
 
   public enum SaleStatus {
+    DRAFT,
     ON_SALE,
     SALE_ENDED,
     SCHEDULED
