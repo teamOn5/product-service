@@ -1,7 +1,6 @@
 package com.teamon5.livepick.product.presentation;
 
 import com.teamon5.livepick.product.application.ManageProducts;
-import com.teamon5.livepick.product.application.ManageProducts.Rejected;
 import com.teamon5.livepick.product.application.ProductCatalog.Detail;
 import com.teamon5.livepick.product.application.ProductCatalog.Page;
 import com.teamon5.livepick.product.presentation.request.ProductCreateRequest;
@@ -16,10 +15,8 @@ import java.net.URI;
 import java.util.UUID;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -97,24 +94,7 @@ public class SellerProductController {
     manageProducts.delete(requireAccountId(accountId), shopUuid, productUuid);
   }
 
-  @ExceptionHandler(IllegalArgumentException.class)
-  ProblemDetail invalidRequest(IllegalArgumentException ex) {
-    return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
-  }
-
-  @ExceptionHandler(Rejected.class)
-  ProblemDetail rejectedRequest(Rejected ex) {
-    return switch (ex.reason()) {
-      case SHOP_ACCESS_DENIED -> ProblemDetail.forStatusAndDetail(
-          HttpStatus.FORBIDDEN, "이 쇼핑몰의 상품을 관리할 권한이 없습니다.");
-      case CATEGORY_UNAVAILABLE -> ProblemDetail.forStatusAndDetail(
-          HttpStatus.BAD_REQUEST, "선택할 수 없는 카테고리입니다.");
-      case REFERENCE_SERVICE_UNAVAILABLE -> ProblemDetail.forStatusAndDetail(
-          HttpStatus.SERVICE_UNAVAILABLE, "쇼핑몰 또는 카테고리 정보를 확인할 수 없습니다.");
-    };
-  }
-
-  private static UUID requireAccountId(UUID accountId) {
+  static UUID requireAccountId(UUID accountId) {
     if (accountId == null) {
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "판매자 인증이 필요합니다.");
     }
