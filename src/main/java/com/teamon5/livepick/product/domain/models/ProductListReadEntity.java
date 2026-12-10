@@ -108,4 +108,20 @@ public class ProductListReadEntity {
     row.maxPrice = price;
     return row;
   }
+
+  public void sync(ProductEntity product, String updatedCategoryName, long minPrice, long maxPrice) {
+    categoryId = product.getCategoryId();
+    if (updatedCategoryName != null) {
+      categoryName = updatedCategoryName;
+    }
+    productName = product.getProductName();
+    productStatus = product.getProductStatus();
+    displayed = product.isDisplayed();
+    this.minPrice = minPrice;
+    this.maxPrice = maxPrice;
+  }
+
+  public void changeRepresentativeImage(String imageUrl) {
+    representativeImageUrl = imageUrl;
+  }
 }
