@@ -6,7 +6,8 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {SellerProductController.class, PublicProductController.class})
+@RestControllerAdvice(assignableTypes = {SellerProductController.class, PublicProductController.class,
+    InternalProductController.class})
 class ProductNotFoundHandler {
 
   @ExceptionHandler(ProductNotFound.class)
