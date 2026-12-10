@@ -87,7 +87,7 @@ public class ManageProducts {
     String shopName = authorizedShopName(sellerId, shopId);
     String categoryName = activeCategoryName(product.categoryId());
     var saved = products.save(ProductEntity.register(UUID.randomUUID(), shopId, sellerId, product));
-    contents.update(saved.getProductId(), input);
+    contents.update(saved.getProductId(), input, sellerId);
     refreshViews(saved, shopName, categoryName, contents.get(saved.getProductId()));
     return saved.getProductUuid();
   }
@@ -111,6 +111,9 @@ public class ManageProducts {
     String categoryName = patch.categoryUuid() == null ? null
         : activeCategoryName(patch.categoryUuid());
     ProductEntity current = lockProduct(shop, product);
+    if (input.options() != null) {
+      requireCreator(current, seller);
+    }
     Long salePrice = patch.clearSalePrice() ? null : orCurrent(patch.salePrice(), current.getSalePrice());
     if (patch.clearSalePrice() && patch.salePrice() != null) {
       throw new IllegalArgumentException("할인가 설정과 해제를 동시에 요청할 수 없습니다.");
@@ -126,13 +129,13 @@ public class ManageProducts {
         orCurrent(patch.detailContent(), current.getDetailContent()),
         orCurrent(patch.regularPrice(), current.getRegularPrice()), salePrice, saleStatus);
     current.update(updated);
-    contents.update(current.getProductId(), input);
+    contents.update(current.getProductId(), input, seller);
     ProductContents snapshot = contents.get(current.getProductId());
     refreshViews(current, shopName, categoryName, snapshot);
     return Detail.from(current, snapshot);
   }
 
-  private void refreshViews(ProductEntity product, String shopName, String categoryName,
+  void refreshViews(ProductEntity product, String shopName, String categoryName,
       ProductContents snapshot) {
     long id = product.getProductId();
     long base = product.getSalePrice() == null ? product.getRegularPrice() : product.getSalePrice();
@@ -207,16 +210,22 @@ public class ManageProducts {
     optionReads.deleteByProductId(current.getProductId());
   }
 
-  private ProductEntity lockProduct(UUID shop, UUID product) {
+  ProductEntity lockProduct(UUID shop, UUID product) {
     return products.findForUpdateByShopUuidAndProductUuidAndDeletedAtIsNull(shop, product)
         .orElseThrow(ProductNotFound::new);
+  }
+
+  static void requireCreator(ProductEntity product, UUID accountId) {
+    if (!accountId.equals(product.getSellerUuid())) {
+      throw new Rejected(SHOP_ACCESS_DENIED);
+    }
   }
 
   private static <T> T orCurrent(T value, T current) {
     return value == null ? current : value;
   }
 
-  private String authorizedShopName(UUID sellerId, UUID shopId) {
+  String authorizedShopName(UUID sellerId, UUID shopId) {
     try {
       var response = referenceClient.get()
           .uri(referenceUrl(shopBaseUrl, "/api/v1/seller/shop/{shopUuid}"), shopId)
