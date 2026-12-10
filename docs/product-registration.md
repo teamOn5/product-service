@@ -79,4 +79,4 @@ Gateway Swagger의 **Authorize**에 로그인으로 받은 액세스 토큰을 �
 - 등록과 수정은 원본과 목록·상세·옵션 조회 모델을 같은 트랜잭션에서 갱신한다. 삭제는 상품과 이미지를 논리 삭제하고 옵션을 비활성화하며 조회 모델을 제거한다.
 - 쇼핑몰 서비스의 `GET /api/v1/seller/shop/{shopUuid}`에 동일한 사용자 UUID를 해당 서비스의 계약인 `X-User-UUID`로 보내 소유권을 확인한다. 카테고리 서비스의 `GET /api/v1/categories/{categoryUuid}`로 활성 카테고리를 확인한다.
 - 판매자와 공개 상품 API는 애플리케이션 시작 시 등록한다. 판매자 API를 호출하려면 `PRODUCT_SHOP_BASE_URL`과 `PRODUCT_CATEGORY_BASE_URL`에 확인된 내부 서비스 주소를 설정한다. 연결 정보가 없어도 앱과 Swagger는 실행되며, 권한·카테고리 확인이 필요한 요청은 503을 반환한다.
-- 로컬에서는 프로젝트 루트에서 `./gradlew bootRun --args=--spring.profiles.active=local`로 실행하면 `.env`를 읽는다. Windows에서는 `.\gradlew.bat`를 사용한다. 배포는 실행 환경에서 환경변수를 주입한다.
+- 로컬에서는 프로젝트 루트에서 `./gradlew bootRun --args="--spring.config.import=file:./.env[.properties]"`로 실행하면 해당 실행에만 `.env`를 적용한다. Windows에서는 `.\gradlew.bat`를 사용한다. 배포는 실행 환경에서 환경변수를 주입한다.

@@ -130,10 +130,10 @@ docker compose -p product-service-local -f docker-compose.local.yml up -d --wait
 ### 2. 상품 서비스와 Swagger 열기
 
 ```powershell
-.\gradlew.bat bootRun --args="--spring.profiles.active=local"
+.\gradlew.bat bootRun --args="--spring.config.import=file:./.env[.properties]"
 ```
 
-현재 로컬 작업 트리의 `application.yaml`은 기본 포트를 **8081**로 지정하고, 프로젝트 루트의 `.env`를 선택적으로 읽는다. `application-local.yaml`에도 로컬 프로필용 읽기 설정이 있다. 배포에서는 실행 환경이 환경변수를 전달한다. 이전 작업에서 기본 설정의 `.env` 자동 읽기를 제거한 커밋이 있었고, 현재 로컬 설정에는 선택적 읽기가 다시 들어 있다.
+기본 포트는 **8081**이다. 위 명령은 해당 로컬 실행에만 프로젝트 루트의 `.env`를 적용한다. CI와 배포에서는 실행 환경이 설정값을 전달한다. GitHub Actions에서 비밀값이 필요하면 담당 워크플로가 GitHub Secrets 값을 해당 환경변수에 연결해야 한다.
 
 - 상품 서비스 문서 JSON은 [localhost:8081/api/product/v3/api-docs](http://localhost:8081/api/product/v3/api-docs)에서 확인한다.
 - 상품 서비스 단독 Swagger는 [localhost:8081/swagger-ui/index.html](http://localhost:8081/swagger-ui/index.html)이다.
@@ -162,3 +162,11 @@ docker compose -p product-service-local -f docker-compose.local.yml up -d --wait
 - 마지막 `X-Account-Id` 수정 후에는 상품 컨트롤러 테스트를 다시 실행해 통과했다. 이 마지막 변경 이후 전체 MySQL 통합 테스트와 실제 로그인 토큰을 사용한 배포 Gateway 호출은 별도 확인 범위다.
 
 운영 반영 시 확인할 사항은 기본 DDL과 추가 컬럼 적용, 기존 상품의 등록자·이미지 메타데이터 보정 여부, 실제 업로드 서비스가 검증한 이미지 연동, 배포 Gateway 라우트와 토큰 호출이다.
+
+## PR #21의 GitHub Actions 빌드 실패 원인과 로컬 검증
+
+- **증상** — 컴파일과 실행 파일 생성은 성공했지만 `NotificationServiceApplicationTests.contextLoads()`에서 실패했다. 이 테스트는 Spring 애플리케이션을 실제로 시작하므로 JPA도 데이터베이스에 연결한다.
+- **원인** — 기존 CI는 MySQL을 시작하거나 접속 정보를 전달하지 않았다. 개발 PC의 `.env`도 Git에 포함되지 않는다. Hibernate가 연결된 DB의 종류와 버전을 확인하지 못하면서 `DialectFactoryImpl`에서 오류가 발생했다. 별도로 JPA 통합 테스트 3개는 실행 조건이 설정되지 않아 건너뛰었다.
+- **CI 상태** — 테스트 DB를 추가하는 워크플로 수정안은 로컬에서 되돌렸다. PR #21에는 반영되지 않았다.
+- **검증 방법** — `PRODUCT_JPA_INTEGRATION_TEST=true`로 통합 테스트까지 활성화하고 `./gradlew clean build --no-daemon`을 실행한다. 테스트 리포트에서 실패와 건너뛴 테스트가 각각 0개인지 확인한다.
+- **로컬 검증 결과** — 임시 MySQL 8.4와 테스트 전용 계정에서 두 SQL을 적용한 뒤 clean build에 성공했다. 테스트 10개 중 실패 0개, 건너뜀 0개였다.
