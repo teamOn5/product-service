@@ -1,8 +1,10 @@
 server:
-  port: 8080
+  port: 8081
   forward-headers-strategy: framework
 
 spring:
+  config:
+    import: "optional:file:./.env[.properties]"
   application:
     name: product-service
   datasource:
@@ -29,6 +31,12 @@ eureka:
     fetch-registry: true
   instance:
     prefer-ip-address: true
+
+livepick:
+  product:
+    registration:
+      shop-base-url: ${PRODUCT_SHOP_BASE_URL:}
+      category-base-url: ${PRODUCT_CATEGORY_BASE_URL:}
 
 management:
   endpoints:
