@@ -1,6 +1,6 @@
 package com.teamon5.livepick.product.presentation;
 
-import com.teamon5.livepick.product.application.ManageProducts.ProductNotFound;
+import com.teamon5.livepick.product.application.ProductCatalog.ProductNotFound;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;

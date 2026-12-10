@@ -1,5 +1,6 @@
 package com.teamon5.livepick.product.domain.models;
 
+import com.teamon5.livepick.product.domain.ProductRegistration;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -15,6 +16,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
@@ -41,6 +43,10 @@ public class ProductEntity {
   private UUID shopUuid;
 
   @JdbcTypeCode(SqlTypes.CHAR)
+  @Column(name = "seller_uuid", length = 36, updatable = false)
+  private UUID sellerUuid;
+
+  @JdbcTypeCode(SqlTypes.CHAR)
   @Column(name = "category_id", nullable = false, length = 36)
   private UUID categoryId;
 
@@ -58,6 +64,9 @@ public class ProductEntity {
 
   @Column(name = "sale_price")
   private Long salePrice;
+
+  @Formula("coalesce(sale_price, regular_price)")
+  private long effectivePrice;
 
   @ColumnDefault("'DRAFT'")
   @Column(name = "product_status", nullable = false, length = 30)
@@ -81,20 +90,28 @@ public class ProductEntity {
   private LocalDateTime deletedAt;
 
   public static ProductEntity register(
-      UUID productUuid, UUID shopUuid, UUID categoryId, String productName,
-      String productDescription, String detailContent, long regularPrice, Long salePrice,
-      String productStatus) {
+      UUID productUuid, UUID shopUuid, UUID sellerUuid, ProductRegistration registration) {
     ProductEntity product = new ProductEntity();
     product.productUuid = productUuid;
     product.shopUuid = shopUuid;
-    product.categoryId = categoryId;
-    product.productName = productName;
-    product.productDescription = productDescription;
-    product.detailContent = detailContent;
-    product.regularPrice = regularPrice;
-    product.salePrice = salePrice;
-    product.productStatus = productStatus;
-    product.displayed = false;
+    product.sellerUuid = sellerUuid;
+    product.update(registration);
+    product.displayed = true;
     return product;
+  }
+
+  public void update(ProductRegistration registration) {
+    categoryId = registration.categoryId();
+    productName = registration.name();
+    productDescription = registration.description();
+    detailContent = registration.detailContent();
+    regularPrice = registration.regularPrice();
+    salePrice = registration.salePrice();
+    productStatus = registration.saleStatus().name();
+  }
+
+  public void delete() {
+    deletedAt = LocalDateTime.now();
+    displayed = false;
   }
 }
