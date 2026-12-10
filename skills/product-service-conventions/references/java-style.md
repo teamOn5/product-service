@@ -13,7 +13,10 @@
 
 - `@RestController`, `@RequestMapping`, `@RequiredArgsConstructor`를 사용한다. 버전과 역할에 맞는 기존 경로 규칙을 따른다.
 - HTTP 상태와 본문은 [공통 ApiResponses 계약](product-api.md)에 따라 한 번에 구성한다.
-- 요청 본문은 `@Valid @RequestBody`로 검증한다. 외부 리소스 식별자는 [UUID 규칙](api-data-access.md)을 적용한다. Swagger 문서는 `@Tag`와 `@Operation`, 인증이 필요한 API에는 `@SecurityRequirement`를 적용한다.
+- 등록·수정 본문은 `ProductCreateRequest`, `ProductUpdateRequest`처럼 유스케이스별 전용 타입을 `presentation/request`에 선언하고 `@Valid @RequestBody`로 받는다. 공용 `Request` 내부 타입이나 서비스 명령을 HTTP 본문에 직접 바인딩하지 않는다.
+- 검색·페이징 쿼리도 전용 Request 타입에 담고 `@Valid @ModelAttribute`로 받는다. 경로 식별자와 인증 헤더는 HTTP 위치에 맞게 별도 바인딩한다. 외부 리소스 식별자는 [UUID 규칙](api-data-access.md)을 적용한다.
+- 필수 여부, 길이, 값의 범위는 Request에서 Jakarta Validation으로 선언한다. 함께 제출된 값의 관계는 DTO에서 검증하고, 부분 수정의 기존 데이터와 결합한 최종 상태나 소유권은 서비스에서 검증한다.
+- 상품 컨트롤러와 서비스는 별도 활성화 애너테이션 없이 등록한다. Swagger에는 `@Tag`, `@Operation`, 인증 API에는 `@SecurityRequirement`를 적용한다.
 - 인증 주체는 프로젝트에 정의된 역할별 Principal을 사용한다. 여러 역할이 같은 API에 접근하고 역할별 처리가 필요할 때는 타입으로 주체를 구분한다.
 - 비즈니스 분기는 Service에 위임한다. Controller에서 Repository를 직접 호출하지 않는다.
 
