@@ -25,6 +25,17 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ProductInventoryHistoryEntity {
 
+  public static ProductInventoryHistoryEntity adjustment(
+      long optionId, int before, int after, UUID actor) {
+    var entry = new ProductInventoryHistoryEntity();
+    entry.optionCombinationId = optionId;
+    entry.movementType = "ADJUSTMENT";
+    entry.quantityChange = after - before;
+    entry.quantityAfter = after;
+    entry.createdBy = actor;
+    return entry;
+  }
+
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   @Column(name = "inventory_history_id", nullable = false)

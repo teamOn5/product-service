@@ -15,6 +15,8 @@ import com.teamon5.livepick.product.infrastructure.ProductOptionCombinationRepos
 import com.teamon5.livepick.product.infrastructure.ProductOptionCombinationValueRepository;
 import com.teamon5.livepick.product.infrastructure.ProductOptionKeyRepository;
 import com.teamon5.livepick.product.infrastructure.ProductOptionValueRepository;
+import com.teamon5.livepick.product.domain.models.ProductInventoryHistoryEntity;
+import com.teamon5.livepick.product.infrastructure.ProductInventoryHistoryRepository;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -37,9 +39,13 @@ class ProductContentsStore {
   private final ProductOptionCombinationValueRepository links;
   private final ProductInventoryRepository inventory;
 
+  private final ProductInventoryHistoryRepository history;
+
   ProductContentsStore(ProductImageRepository images, ProductOptionCombinationRepository combinations,
       ProductOptionKeyRepository keys, ProductOptionValueRepository values,
-      ProductOptionCombinationValueRepository links, ProductInventoryRepository inventory) {
+      ProductOptionCombinationValueRepository links, ProductInventoryRepository inventory,
+      ProductInventoryHistoryRepository history) {
+    this.history = history;
     this.images = images;
     this.combinations = combinations;
     this.keys = keys;
@@ -76,7 +82,7 @@ class ProductContentsStore {
     return result;
   }
 
-  private Map<Long, List<Option>> readOptions(List<ProductOptionCombinationEntity> active) {
+  Map<Long, List<Option>> readOptions(List<ProductOptionCombinationEntity> active) {
     if (active.isEmpty()) {
       return Map.of();
     }
@@ -92,12 +98,12 @@ class ProductContentsStore {
             Collectors.toList())));
   }
 
-  void update(long productId, ProductContents input) {
+  void update(long productId, ProductContents input, UUID actor) {
     if (input.representativeImage() != null || input.images() != null || input.detailImages() != null) {
       updateImages(productId, input);
     }
     if (input.options() != null) {
-      updateOptions(productId, input.options());
+      updateOptions(productId, input.options(), actor, true);
     }
   }
 
@@ -156,7 +162,7 @@ class ProductContentsStore {
         Collectors.mapping(row -> new Selection(row.getName(), row.getValue()), Collectors.toList())));
   }
 
-  private void updateOptions(long productId, List<Option> submitted) {
+  Set<UUID> updateOptions(long productId, List<Option> submitted, UUID actor, boolean replaceAll) {
     var previous = activeCombinations(List.of(productId));
     var namesById = selections(previous.stream()
         .map(ProductOptionCombinationEntity::getOptionCombinationId).toList());
@@ -191,18 +197,32 @@ class ProductContentsStore {
           selectionKey(namesById.getOrDefault(option.getOptionCombinationId(), List.of()))))) {
         throw new IllegalArgumentException("기존 옵션의 값은 바꿀 수 없습니다. 새 옵션으로 추가해 주세요.");
       }
+      if (!replaceAll && option != null && input.combinationUuid() == null) {
+        throw new IllegalArgumentException("이미 등록된 옵션 조합입니다.");
+      }
       if (option == null) {
         option = createOption(productId, input, keysByName, valuesByKey);
       }
       option.changePrice(input.additionalPrice());
       retained.add(option.getCombinationUuid());
       long id = option.getOptionCombinationId();
-      inventory.findByOptionCombinationId(id).ifPresentOrElse(
-          row -> row.changeStock(input.stockQuantity()),
-          () -> inventory.save(ProductInventoryEntity.create(id, input.stockQuantity())));
+      setStock(id, input.stockQuantity(), actor);
     }
-    previous.stream().filter(option -> !retained.contains(option.getCombinationUuid()))
-        .forEach(ProductOptionCombinationEntity::deactivate);
+    if (replaceAll) {
+      previous.stream().filter(option -> !retained.contains(option.getCombinationUuid()))
+          .forEach(ProductOptionCombinationEntity::deactivate);
+    }
+    return retained;
+  }
+
+  void setStock(long id, int quantity, UUID actor) {
+    var row = inventory.findByOptionCombinationId(id)
+        .orElseGet(() -> inventory.save(ProductInventoryEntity.create(id, 0)));
+    int before = row.getStockQuantity();
+    if (before != quantity) {
+      row.changeStock(quantity);
+      history.save(ProductInventoryHistoryEntity.adjustment(id, before, quantity, actor));
+    }
   }
 
   private ProductOptionCombinationEntity createOption(long productId, Option input,

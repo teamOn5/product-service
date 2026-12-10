@@ -14,7 +14,7 @@ public record ProductOptionRequest(
     UUID combinationUuid,
     @NotNull List<@NotNull @Valid OptionValueRequest> values,
     @Min(0) Long additionalPrice,
-    @NotNull @Min(0) Integer stockQuantity) {
+    @NotNull @Min(0) @StockQuantity Integer stockQuantity) {
 
   Option toOption() {
     return new Option(combinationUuid, values.stream().map(OptionValueRequest::toSelection).toList(),
