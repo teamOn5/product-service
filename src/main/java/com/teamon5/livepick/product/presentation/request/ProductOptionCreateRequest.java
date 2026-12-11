@@ -9,10 +9,9 @@ import java.util.List;
 
 public record ProductOptionCreateRequest(
     @NotNull List<@Valid @NotNull OptionValueRequest> values,
-    @Min(0) Long additionalPrice,
-    @StockQuantity @NotNull @Min(0) Integer stockQuantity) {
+    @Min(0) Long additionalPrice) {
 
   public Option toOption() {
-    return new ProductOptionRequest(null, values, additionalPrice, stockQuantity).toOption();
+    return new ProductOptionRequest(null, values, additionalPrice, 0).toOption();
   }
 }

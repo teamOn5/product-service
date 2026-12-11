@@ -15,8 +15,9 @@ import com.teamon5.livepick.product.infrastructure.ProductOptionCombinationRepos
 import com.teamon5.livepick.product.infrastructure.ProductOptionCombinationValueRepository;
 import com.teamon5.livepick.product.infrastructure.ProductOptionKeyRepository;
 import com.teamon5.livepick.product.infrastructure.ProductOptionValueRepository;
-import com.teamon5.livepick.product.domain.models.ProductInventoryHistoryEntity;
-import com.teamon5.livepick.product.infrastructure.ProductInventoryHistoryRepository;
+import com.teamon5.livepick.product.domain.ProductInputException;
+import com.teamon5.livepick.product.domain.ProductFailure;
+import com.teamon5.livepick.product.domain.ProductFailure.Kind;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -39,13 +40,10 @@ class ProductContentsStore {
   private final ProductOptionCombinationValueRepository links;
   private final ProductInventoryRepository inventory;
 
-  private final ProductInventoryHistoryRepository history;
 
   ProductContentsStore(ProductImageRepository images, ProductOptionCombinationRepository combinations,
       ProductOptionKeyRepository keys, ProductOptionValueRepository values,
-      ProductOptionCombinationValueRepository links, ProductInventoryRepository inventory,
-      ProductInventoryHistoryRepository history) {
-    this.history = history;
+      ProductOptionCombinationValueRepository links, ProductInventoryRepository inventory) {
     this.images = images;
     this.combinations = combinations;
     this.keys = keys;
@@ -98,12 +96,12 @@ class ProductContentsStore {
             Collectors.toList())));
   }
 
-  void update(long productId, ProductContents input, UUID actor) {
+  void update(long productId, ProductContents input) {
     if (input.representativeImage() != null || input.images() != null || input.detailImages() != null) {
       updateImages(productId, input);
     }
     if (input.options() != null) {
-      updateOptions(productId, input.options(), actor, true);
+      updateOptions(productId, input.options(), true);
     }
   }
 
@@ -153,7 +151,7 @@ class ProductContentsStore {
         productIds, "ACTIVE");
   }
 
-  private Map<Long, List<Selection>> selections(List<Long> ids) {
+  Map<Long, List<Selection>> selections(List<Long> ids) {
     if (ids.isEmpty()) {
       return Map.of();
     }
@@ -162,7 +160,10 @@ class ProductContentsStore {
         Collectors.mapping(row -> new Selection(row.getName(), row.getValue()), Collectors.toList())));
   }
 
-  Set<UUID> updateOptions(long productId, List<Option> submitted, UUID actor, boolean replaceAll) {
+  Set<UUID> updateOptions(long productId, List<Option> submitted, boolean replaceAll) {
+    if (submitted.isEmpty()) {
+      throw new ProductInputException("상품에는 하나 이상의 판매 옵션이 필요합니다.");
+    }
     var previous = activeCombinations(List.of(productId));
     var namesById = selections(previous.stream()
         .map(ProductOptionCombinationEntity::getOptionCombinationId).toList());
@@ -172,6 +173,11 @@ class ProductContentsStore {
     for (var option : previous) {
       bySelection.putIfAbsent(selectionKey(namesById.getOrDefault(option.getOptionCombinationId(),
           List.of())), option);
+    }
+    var requiredNames = selectionKey(submitted.get(0).values()).keySet();
+    if (!replaceAll && bySelection.keySet().stream()
+        .anyMatch(selection -> !selection.keySet().equals(requiredNames))) {
+      throw new ProductInputException("상품의 모든 옵션 조합은 같은 항목으로 구성해야 합니다.");
     }
     var optionKeys = keys.findByProductIdOrderByOptionKeyId(productId);
     var keysByName = optionKeys.stream().collect(Collectors.toMap(
@@ -188,25 +194,32 @@ class ProductContentsStore {
     Set<UUID> retained = new HashSet<>();
     for (Option input : submitted) {
       var key = selectionKey(input.values());
+      if (!key.keySet().equals(requiredNames)) {
+        throw new ProductInputException("상품의 모든 옵션 조합은 같은 항목으로 구성해야 합니다.");
+      }
       if (!suppliedSelections.add(key)) {
-        throw new IllegalArgumentException("같은 옵션 조합을 두 번 등록할 수 없습니다.");
+        throw new ProductFailure(Kind.DUPLICATE_OPTION);
       }
       var option = input.combinationUuid() == null
           ? bySelection.get(key) : byUuid.get(input.combinationUuid());
       if (input.combinationUuid() != null && (option == null || !Objects.equals(key,
           selectionKey(namesById.getOrDefault(option.getOptionCombinationId(), List.of()))))) {
-        throw new IllegalArgumentException("기존 옵션의 값은 바꿀 수 없습니다. 새 옵션으로 추가해 주세요.");
+        throw new ProductInputException("기존 옵션의 값은 바꿀 수 없습니다. 새 옵션으로 추가해 주세요.");
       }
       if (!replaceAll && option != null && input.combinationUuid() == null) {
-        throw new IllegalArgumentException("이미 등록된 옵션 조합입니다.");
+        throw new ProductFailure(Kind.DUPLICATE_OPTION);
       }
       if (option == null) {
         option = createOption(productId, input, keysByName, valuesByKey);
       }
       option.changePrice(input.additionalPrice());
       retained.add(option.getCombinationUuid());
-      long id = option.getOptionCombinationId();
-      setStock(id, input.stockQuantity(), actor);
+      if (replaceAll) {
+        long id = option.getOptionCombinationId();
+        inventory.findByOptionCombinationId(id).ifPresentOrElse(
+            row -> row.changeStock(input.stockQuantity()),
+            () -> inventory.save(ProductInventoryEntity.create(id, input.stockQuantity())));
+      }
     }
     if (replaceAll) {
       previous.stream().filter(option -> !retained.contains(option.getCombinationUuid()))
@@ -215,22 +228,12 @@ class ProductContentsStore {
     return retained;
   }
 
-  void setStock(long id, int quantity, UUID actor) {
-    var row = inventory.findByOptionCombinationId(id)
-        .orElseGet(() -> inventory.save(ProductInventoryEntity.create(id, 0)));
-    int before = row.getStockQuantity();
-    if (before != quantity) {
-      row.changeStock(quantity);
-      history.save(ProductInventoryHistoryEntity.adjustment(id, before, quantity, actor));
-    }
-  }
-
   private ProductOptionCombinationEntity createOption(long productId, Option input,
       Map<String, ProductOptionKeyEntity> keysByName,
       Map<Long, Map<String, ProductOptionValueEntity>> valuesByKey) {
     String label = input.values().stream().map(Selection::value).collect(Collectors.joining(" / "));
     if (label.length() > 200) {
-      throw new IllegalArgumentException("옵션 조합 표시명은 200자 이하여야 합니다.");
+      throw new ProductInputException("옵션 조합 표시명은 200자 이하여야 합니다.");
     }
     var option = combinations.save(ProductOptionCombinationEntity.create(
         productId, label.isEmpty() ? "기본" : label, input.additionalPrice()));
@@ -248,8 +251,12 @@ class ProductContentsStore {
   private static Map<String, String> selectionKey(List<Selection> selected) {
     Map<String, String> key = new HashMap<>();
     for (Selection value : selected) {
+      if (value.name() == null || value.name().isBlank()
+          || value.value() == null || value.value().isBlank()) {
+        throw new ProductInputException("옵션 항목과 값을 입력해 주세요.");
+      }
       if (key.putIfAbsent(value.name(), value.value()) != null) {
-        throw new IllegalArgumentException("한 옵션 조합에 같은 옵션 항목을 두 번 넣을 수 없습니다.");
+        throw new ProductInputException("한 옵션 조합에 같은 옵션 항목을 두 번 넣을 수 없습니다.");
       }
     }
     return key;
