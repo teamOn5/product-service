@@ -4,7 +4,6 @@ import com.teamon5.livepick.product.application.port.in.OrderInventory.Item;
 import com.teamon5.livepick.product.application.port.out.OrderInventoryStore;
 import com.teamon5.livepick.product.domain.models.ProductOutboxEntity;
 import jakarta.persistence.EntityManager;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +36,21 @@ class JpaOrderInventoryStore implements OrderInventoryStore {
     return new Order(((Number) row[0]).longValue(), orderId, State.valueOf((String) row[1]),
         row[2] == null ? null : Instant.ofEpochMilli(((Number) row[2]).longValue()),
         json.readValue((String) row[3], new TypeReference<List<Line>>() {}));
+  }
+
+  @Override
+  public UUID resolveOption(UUID productUuid, UUID optionUuid) {
+    var product = products.findByProductUuidAndDeletedAtIsNullAndDisplayedTrueAndProductStatusNot(
+        productUuid, "DRAFT").orElseThrow(
+            com.teamon5.livepick.product.application.ProductCatalog.ProductNotFound::new);
+    long id = product.getProductId();
+    if (optionUuid != null) {
+      return options.findByProductIdAndCombinationUuidAndCombinationStatus(id, optionUuid, "ACTIVE")
+          .orElseThrow(com.teamon5.livepick.product.application.ProductOptionService.OptionNotFound::new)
+          .getCombinationUuid();
+    }
+    return options.findDefaultOption(id)
+        .orElseThrow(com.teamon5.livepick.product.application.ProductOptionService.OptionNotFound::new);
   }
 
   @Override

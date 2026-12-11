@@ -46,10 +46,14 @@ class OrderInventoryJobs {
                @NotNull Payload payload) {}
 
   @JsonIgnoreProperties(ignoreUnknown = true)
-  record Payload(UUID orderUuid, Boolean wasPaid, String cancelType, List<CanceledItem> canceledItems) {}
+  record Payload(UUID orderUuid, Boolean wasPaid, String cancelType,
+                 List<CanceledItem> canceledItems, List<PaidLine> items) {}
 
   @JsonIgnoreProperties(ignoreUnknown = true)
   record CanceledItem(UUID orderItemUuid, int quantity) {}
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record PaidLine(UUID orderItemUuid, UUID productUuid, UUID optionCombinationUuid, int quantity) {}
 
   @KafkaListener(topics = "${livepick.inventory.order-topic:order.events}",
       groupId = "product-service-inventory")
@@ -67,7 +71,9 @@ class OrderInventoryJobs {
       throw new IllegalArgumentException("Order event aggregateUuid must match payload.orderUuid");
     }
     if ("OrderPaid".equals(event.eventType())) {
-      orders.paid(body.orderUuid());
+      orders.paid(body.orderUuid(), body.items() == null ? List.of() : body.items().stream()
+          .map(item -> new OrderInventory.PaidItem(item.orderItemUuid(), item.productUuid(),
+              item.optionCombinationUuid(), item.quantity())).toList());
       return;
     }
     if (body.wasPaid() == null || body.canceledItems() == null

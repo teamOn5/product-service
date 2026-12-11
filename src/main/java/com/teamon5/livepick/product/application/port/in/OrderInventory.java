@@ -12,7 +12,15 @@ public interface OrderInventory {
 
   Reservation reserve(UUID orderId, Instant expiresAt, List<Item> items);
 
+  record StockItem(UUID productUuid, UUID optionCombinationUuid, int quantity) {}
+
+  record PaidItem(UUID orderItemUuid, UUID productUuid, UUID optionCombinationUuid, int quantity) {}
+
+  void reserveStock(UUID orderId, List<StockItem> items);
+
   void paid(UUID orderId);
+
+  void paid(UUID orderId, List<PaidItem> items);
 
   void canceled(UUID orderId, boolean wasPaid);
 

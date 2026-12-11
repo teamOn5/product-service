@@ -22,6 +22,8 @@ public interface OrderInventoryStore {
 
   Order lock(UUID orderId);
 
+  UUID resolveOption(UUID productUuid, UUID optionUuid);
+
   List<Item> lockProducts(List<Item> items);
 
   void save(Order order);

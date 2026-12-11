@@ -9,7 +9,11 @@ import com.teamon5.livepick.product.application.port.out.OrderInventoryStore.Sta
 import com.teamon5.livepick.product.domain.ProductFailure;
 import com.teamon5.livepick.product.domain.ProductFailure.Kind;
 import com.teamon5.livepick.product.domain.ProductInputException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import org.springframework.beans.factory.annotation.Value;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
@@ -26,6 +30,37 @@ public class OrderInventoryService implements OrderInventory {
 
   private final OrderInventoryStore orders;
   private final InventoryCommands inventory;
+
+  @Value("${livepick.inventory.reservation-ttl:20m}")
+  private Duration reservationTtl;
+
+  @Override
+  public void reserveStock(UUID id, List<StockItem> items) {
+    var order = orders.lock(id);
+    var requested = new ArrayList<Item>();
+    for (int i = 0; i < items.size(); i++) {
+      var item = items.get(i);
+      requested.add(new Item(temporaryItemId(id, i),
+          orders.resolveOption(item.productUuid(), item.optionCombinationUuid()), item.quantity()));
+    }
+    if (order.state() == State.NEW) {
+      reserve(id, Instant.now().plus(reservationTtl), requested);
+      return;
+    }
+    var stock = Comparator.comparing(Item::optionUuid).thenComparingInt(Item::quantity);
+    var original = order.lines().stream()
+        .map(line -> new Item(null, line.optionUuid(), line.quantity())).sorted(stock).toList();
+    var retry = requested.stream()
+        .map(item -> new Item(null, item.optionUuid(), item.quantity())).sorted(stock).toList();
+    if (!original.equals(retry)
+        || (order.state() != State.RESERVED && order.state() != State.CONFIRMED)) {
+      throw new ProductFailure(Kind.REQUEST_CONFLICT);
+    }
+  }
+
+  private UUID temporaryItemId(UUID orderId, int index) {
+    return UUID.nameUUIDFromBytes((orderId + ":stock:" + index).getBytes(StandardCharsets.UTF_8));
+  }
 
   @Override
   public Reservation reserve(UUID id, Instant expiresAt, List<Item> items) {
@@ -58,11 +93,17 @@ public class OrderInventoryService implements OrderInventory {
 
   @Override
   public void paid(UUID id) {
+    paid(id, List.of());
+  }
+
+  @Override
+  public void paid(UUID id, List<PaidItem> items) {
     var order = orders.lock(id);
     switch (order.state()) {
       case RESERVED -> {
         if (order.expiresAt().isAfter(Instant.now())) {
-          saveState(order, State.CONFIRMED);
+          var lines = bindOrderItems(order, items);
+          orders.save(new Order(order.id(), id, State.CONFIRMED, order.expiresAt(), lines));
           return;
         }
         restore(order);
@@ -76,6 +117,31 @@ public class OrderInventoryService implements OrderInventory {
       case NEW -> { }
       case CONFIRMED, RESTORED, PAYMENT_REJECTED -> { }
     }
+  }
+
+  private List<Line> bindOrderItems(Order order, List<PaidItem> items) {
+    if (order.lines().stream().noneMatch(line -> line.orderItemUuid().equals(
+        temporaryItemId(order.orderId(), 0)))) {
+      return order.lines();
+    }
+    var remaining = new ArrayList<>(order.lines());
+    var bound = new ArrayList<Line>();
+    for (var item : items) {
+      UUID option = item.optionCombinationUuid();
+      if (option == null) {
+        option = orders.resolveOption(item.productUuid(), null);
+      }
+      UUID optionId = option;
+      var line = remaining.stream().filter(row -> row.optionUuid().equals(optionId)
+          && row.quantity() == item.quantity()).findFirst()
+          .orElseThrow(() -> new ProductInputException("결제 항목과 재고 예약이 일치하지 않습니다."));
+      remaining.remove(line);
+      bound.add(new Line(item.orderItemUuid(), optionId, line.quantity(), line.deductionId()));
+    }
+    if (!remaining.isEmpty() || bound.stream().map(Line::orderItemUuid).distinct().count() != bound.size()) {
+      throw new ProductInputException("결제 항목과 재고 예약이 일치하지 않습니다.");
+    }
+    return bound;
   }
 
   @Override
