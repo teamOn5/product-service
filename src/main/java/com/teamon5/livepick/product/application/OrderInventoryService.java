@@ -68,7 +68,12 @@ public class OrderInventoryService implements OrderInventory {
         restore(order);
         reject(order);
       }
-      case NEW, RELEASED -> reject(order);
+      case RELEASED -> {
+        if (!order.lines().isEmpty()) {
+          reject(order);
+        }
+      }
+      case NEW -> { }
       case CONFIRMED, RESTORED, PAYMENT_REJECTED -> { }
     }
   }
@@ -85,6 +90,42 @@ public class OrderInventoryService implements OrderInventory {
   }
 
   @Override
+  public void cancelItems(UUID id, boolean wasPaid, boolean full, List<CanceledItem> items) {
+    if (!wasPaid && full) {
+      canceled(id, false);
+      return;
+    }
+    if (!wasPaid || items.isEmpty()) {
+      throw new ProductInputException("취소할 결제 완료 주문 항목이 필요합니다.");
+    }
+    var order = orders.lock(id);
+    if (order.state() != State.CONFIRMED) {
+      return;
+    }
+    var quantities = new java.util.HashMap<UUID, Integer>();
+    for (var item : items) {
+      if (item.orderItemUuid() == null || item.quantity() < 1
+          || quantities.putIfAbsent(item.orderItemUuid(), item.quantity()) != null) {
+        throw new ProductInputException("주문 취소 항목이 올바르지 않습니다.");
+      }
+    }
+    var selected = order.lines().stream()
+        .filter(line -> quantities.containsKey(line.orderItemUuid())).toList();
+    if (selected.size() != quantities.size()
+        || selected.stream().anyMatch(line -> quantities.get(line.orderItemUuid()) != line.quantity())
+        || (full && order.lines().stream()
+            .anyMatch(line -> !line.restored() && !quantities.containsKey(line.orderItemUuid())))) {
+      throw new ProductInputException("취소 항목과 예약 항목이 일치하지 않습니다.");
+    }
+    restoreLines(selected);
+    var updated = order.lines().stream().map(line -> quantities.containsKey(line.orderItemUuid())
+        ? new Line(line.orderItemUuid(), line.optionUuid(), line.quantity(), line.deductionId(), true)
+        : line).toList();
+    State state = updated.stream().allMatch(Line::restored) ? State.RESTORED : State.CONFIRMED;
+    orders.save(new Order(order.id(), id, state, order.expiresAt(), updated));
+  }
+
+  @Override
   public void expire(UUID id) {
     var order = orders.lock(id);
     if (order.state() == State.RESERVED && !order.expiresAt().isAfter(Instant.now())) {
@@ -94,9 +135,14 @@ public class OrderInventoryService implements OrderInventory {
   }
 
   private void restore(Order order) {
-    orders.lockProducts(order.lines().stream()
+    restoreLines(order.lines());
+  }
+
+  private void restoreLines(List<Line> lines) {
+    var pending = lines.stream().filter(line -> !line.restored()).toList();
+    orders.lockProducts(pending.stream()
         .map(line -> new Item(line.orderItemUuid(), line.optionUuid(), line.quantity())).toList());
-    for (var line : order.lines()) {
+    for (var line : pending) {
       inventory.restore(UUID.randomUUID(), line.deductionId(), line.quantity());
     }
   }

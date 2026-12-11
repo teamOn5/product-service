@@ -16,5 +16,9 @@ public interface OrderInventory {
 
   void canceled(UUID orderId, boolean wasPaid);
 
+  record CanceledItem(UUID orderItemUuid, int quantity) {}
+
+  void cancelItems(UUID orderId, boolean wasPaid, boolean full, List<CanceledItem> items);
+
   void expire(UUID orderId);
 }

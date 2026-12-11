@@ -11,7 +11,12 @@ public interface OrderInventoryStore {
     NEW, RESERVED, CONFIRMED, RELEASED, RESTORED, PAYMENT_REJECTED
   }
 
-  record Line(UUID orderItemUuid, UUID optionUuid, int quantity, UUID deductionId) {}
+  record Line(UUID orderItemUuid, UUID optionUuid, int quantity, UUID deductionId, boolean restored) {
+
+    public Line(UUID orderItemUuid, UUID optionUuid, int quantity, UUID deductionId) {
+      this(orderItemUuid, optionUuid, quantity, deductionId, false);
+    }
+  }
 
   record Order(long id, UUID orderId, State state, Instant expiresAt, List<Line> lines) {}
 

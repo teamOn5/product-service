@@ -6,7 +6,9 @@ import jakarta.persistence.EntityManager;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.NotNull;
+import java.util.List;
 import java.util.UUID;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -39,28 +41,43 @@ class OrderInventoryJobs {
   @Value("${livepick.inventory.product-topic:product.events}")
   private String productTopic;
 
-  record Event(@NotNull UUID eventId, @NotNull String type, @NotNull UUID orderId,
-               Boolean wasPaid) {}
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record Event(@NotNull UUID eventId, @NotNull String eventType, @NotNull UUID aggregateUuid,
+               @NotNull Payload payload) {}
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record Payload(UUID orderUuid, Boolean wasPaid, String cancelType, List<CanceledItem> canceledItems) {}
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record CanceledItem(UUID orderItemUuid, int quantity) {}
 
   @KafkaListener(topics = "${livepick.inventory.order-topic:order.events}",
       groupId = "product-service-inventory")
   void onOrderEvent(String payload) {
     var event = json.readValue(payload, Event.class);
-    if (!"OrderPaid".equals(event.type()) && !"OrderCanceled".equals(event.type())) {
+    if (!"OrderPaid".equals(event.eventType()) && !"OrderCanceled".equals(event.eventType())) {
       return;
     }
     var violations = validator.validate(event);
     if (!violations.isEmpty()) {
       throw new ConstraintViolationException(violations);
     }
-    if ("OrderPaid".equals(event.type())) {
-      orders.paid(event.orderId());
-    } else {
-      if (event.wasPaid() == null) {
-        throw new IllegalArgumentException("OrderCanceled requires wasPaid");
-      }
-      orders.canceled(event.orderId(), event.wasPaid());
+    var body = event.payload();
+    if (!event.aggregateUuid().equals(body.orderUuid())) {
+      throw new IllegalArgumentException("Order event aggregateUuid must match payload.orderUuid");
     }
+    if ("OrderPaid".equals(event.eventType())) {
+      orders.paid(body.orderUuid());
+      return;
+    }
+    if (body.wasPaid() == null || body.canceledItems() == null
+        || !("FULL".equals(body.cancelType()) || "PARTIAL".equals(body.cancelType()))) {
+      throw new IllegalArgumentException("OrderCanceled requires wasPaid, cancelType and canceledItems");
+    }
+    orders.cancelItems(body.orderUuid(), body.wasPaid(), "FULL".equals(body.cancelType()),
+        body.canceledItems().stream()
+            .map(item -> new OrderInventory.CanceledItem(item.orderItemUuid(), item.quantity()))
+            .toList());
   }
 
   @Scheduled(fixedDelayString = "${livepick.inventory.expiry-interval-ms:5000}")
