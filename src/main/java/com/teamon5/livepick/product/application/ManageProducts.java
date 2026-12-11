@@ -46,7 +46,7 @@ public class ManageProducts {
     String shopName = shops.authorizedShopName(sellerId, shopId);
     String categoryName = shops.activeCategoryName(product.categoryId());
     var saved = products.save(ProductEntity.register(UUID.randomUUID(), shopId, sellerId, product));
-    contents.update(saved.getProductId(), input);
+    contents.update(saved.getProductId(), input, sellerId);
     views.refreshViews(saved, shopName, categoryName, contents.get(saved.getProductId()));
     return saved.getProductUuid();
   }
@@ -85,7 +85,7 @@ public class ManageProducts {
         orCurrent(patch.detailContent(), current.getDetailContent()),
         orCurrent(patch.regularPrice(), current.getRegularPrice()), salePrice, saleStatus);
     current.update(updated);
-    contents.update(current.getProductId(), input);
+    contents.update(current.getProductId(), input, seller);
     ProductContents snapshot = contents.get(current.getProductId());
     views.refreshViews(current, shopName, categoryName, snapshot);
     return Detail.from(current, snapshot);

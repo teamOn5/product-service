@@ -25,6 +25,34 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ProductInventoryHistoryEntity {
 
+  public static ProductInventoryHistoryEntity adjustment(
+      long optionId, int before, int after, UUID actor) {
+    var entry = new ProductInventoryHistoryEntity();
+    entry.optionCombinationId = optionId;
+    entry.movementType = "ADJUSTMENT";
+    entry.quantityChange = after - before;
+    entry.quantityAfter = after;
+    entry.createdBy = actor;
+    return entry;
+  }
+
+  @JdbcTypeCode(SqlTypes.CHAR)
+  @Column(name = "request_uuid", length = 36, unique = true)
+  private UUID requestUuid;
+
+  @JdbcTypeCode(SqlTypes.CHAR)
+  @Column(name = "reference_uuid", length = 36)
+  private UUID referenceUuid;
+
+  public static ProductInventoryHistoryEntity movement(
+      long optionId, int before, int after, UUID request, UUID reference, String type) {
+    var entry = adjustment(optionId, before, after, null);
+    entry.movementType = type;
+    entry.requestUuid = request;
+    entry.referenceUuid = reference;
+    return entry;
+  }
+
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   @Column(name = "inventory_history_id", nullable = false)

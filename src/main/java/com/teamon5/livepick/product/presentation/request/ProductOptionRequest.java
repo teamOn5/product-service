@@ -14,11 +14,12 @@ public record ProductOptionRequest(
     UUID combinationUuid,
     @NotNull List<@NotNull @Valid OptionValueRequest> values,
     @Min(0) Long additionalPrice,
-    @NotNull @Min(0) @StockQuantity Integer stockQuantity) {
+    @NotNull @Min(0) @StockQuantity Integer stockQuantity,
+    @StockQuantity @Min(0) Integer expectedQuantity) {
 
   Option toOption() {
     return new Option(combinationUuid, values.stream().map(OptionValueRequest::toSelection).toList(),
-        additionalPrice == null ? 0 : additionalPrice, stockQuantity);
+        additionalPrice == null ? 0 : additionalPrice, stockQuantity, expectedQuantity);
   }
 
   public record OptionValueRequest(

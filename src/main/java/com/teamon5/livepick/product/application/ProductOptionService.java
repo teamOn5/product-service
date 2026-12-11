@@ -46,7 +46,7 @@ public class ProductOptionService {
   public OptionInfo createOption(UUID actor, UUID shop, UUID product, Option input) {
     String shopName = shops.authorizedShopName(actor, shop);
     var owned = access.lockOwned(actor, shop, product);
-    var ids = contents.updateOptions(owned.getProductId(), List.of(input), false);
+    var ids = contents.updateOptions(owned.getProductId(), List.of(input), actor, false);
     refresh(owned, shopName);
     return readOption(findOption(owned.getProductId(), ids.iterator().next()));
   }

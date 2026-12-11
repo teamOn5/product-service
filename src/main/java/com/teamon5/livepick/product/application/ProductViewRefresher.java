@@ -26,6 +26,13 @@ public class ProductViewRefresher {
   private final ProductDetailReadRepository productDetails;
   private final ProductOptionCombinationRepository options;
   private final ProductOptionReadRepository optionReads;
+  private final ProductContentsStore contents;
+
+  public void refreshInventory(ProductEntity product) {
+    if (product.getDeletedAt() == null) {
+      refreshViews(product, null, null, contents.get(product.getProductId()));
+    }
+  }
 
   void refreshViews(ProductEntity product, String shopName, String categoryName,
       ProductContents snapshot) {

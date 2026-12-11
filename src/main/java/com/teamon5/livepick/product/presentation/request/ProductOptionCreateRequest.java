@@ -12,6 +12,6 @@ public record ProductOptionCreateRequest(
     @Min(0) Long additionalPrice) {
 
   public Option toOption() {
-    return new ProductOptionRequest(null, values, additionalPrice, 0).toOption();
+    return new ProductOptionRequest(null, values, additionalPrice, 0, null).toOption();
   }
 }

@@ -12,6 +12,18 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ProductOptionCombinationRepository
     extends JpaRepository<ProductOptionCombinationEntity, Long> {
 
+  @org.springframework.data.jpa.repository.Query("""
+      select c.productId from ProductOptionCombinationEntity c where c.combinationUuid = :uuid
+      """)
+  Optional<Long> productIdOf(UUID uuid);
+
+  @org.springframework.data.jpa.repository.Query("""
+      select c.combinationUuid from ProductOptionCombinationEntity c where c.optionCombinationId = :id
+      """)
+  Optional<UUID> uuidOf(long id);
+
+  Optional<ProductOptionCombinationEntity> findByCombinationUuid(UUID uuid);
+
   Optional<ProductOptionCombinationEntity> findByProductIdAndCombinationUuidAndCombinationStatus(
       long productId, UUID uuid, String status);
 
