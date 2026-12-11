@@ -13,3 +13,12 @@
 시스템 명령은 내부망 전용이며 수량은 양의 정수다. 같은 requestId와 동일 본문은 최초 응답을 재사용하고 다른 본문은 409다. 성공 응답은 deductionUuid, quantityChange, quantityAfter를 제공한다. 비활성 옵션도 원차감 복구는 가능하며 판매 상태는 유지된다.
 
 CQRS 조회는 product_option_read를 읽는다. 쓰기는 상품과 재고를 잠그고 재고·변경 이력·조회 모델을 한 트랜잭션에서 갱신한다. 배포 전 [재고 이력 마이그레이션](inventory-movements.sql)을 기존 DB에 적용한다.
+
+
+## 주문 예약과 이벤트
+
+배포 전에 [주문 예약 DDL](order-inventory.sql)을 적용한다. 내부 주문 서비스는 `PUT /internal/v1/inventory/reservations/{orderId}`에 `expiresAt`(UTC ISO-8601), `items`(orderItemUuid, optionUuid, quantity)를 보낸다. 동일 주문·동일 입력을 재전송하면 현재 예약 상태를 반환한다. 결제 전 직접 해제는 `POST /internal/v1/inventory/reservations/{orderId}/releases`를 사용한다.
+
+예약·결제 확정·취소·만료는 각자 별도 트랜잭션이다. 한 단계 안에서 주문 행을 잠그고, 여러 상품을 건드리면 상품 ID 오름차순으로 잠근다. 예약에서 판매 가능 수량을 줄이고, 결제 확정은 상태만 변경한다. 취소·만료 시 해당 예약분을 되돌린다. 판매 가능 재고와 CQRS 조회 모델은 기존 재고 명령의 동기 갱신 경로를 사용한다. 예약 방식으로 주문을 처리할 때는 해당 주문에 기존 직접 차감 API를 함께 호출하지 않는다.
+
+`LIVEPICK_INVENTORY_ORDER_EVENTS_ENABLED=true`로 예약 API, 만료 처리와 Kafka 연동을 함께 켠다. 기본 입력 토픽은 `order.events`이고, 메시지 필드는 eventId, type, orderId와 OrderCanceled의 wasPaid다. OrderPaid가 만료·해제 이후 도착하면 차감 없이 `InventoryConfirmationRejected`를 아웃박스에 한 건 기록한다. 기본 출력 토픽은 `product.events`이며, 주문·결제 소비자는 eventId로 재전송을 중복 제거한다. 실제 토픽·스키마와 환불 소비는 연동 팀이 확인해야 한다.
