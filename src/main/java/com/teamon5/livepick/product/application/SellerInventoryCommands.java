@@ -1,10 +1,10 @@
 package com.teamon5.livepick.product.application;
 
+import com.teamon5.livepick.product.application.port.out.InventoryMovementStore;
+import com.teamon5.livepick.product.application.port.out.ShopOwnership;
 import com.teamon5.livepick.product.domain.ProductFailure;
 import com.teamon5.livepick.product.domain.ProductFailure.Kind;
-import com.teamon5.livepick.product.infrastructure.ProductInventoryRepository;
-import com.teamon5.livepick.product.infrastructure.ProductOptionCombinationRepository;
-import com.teamon5.livepick.product.infrastructure.ShopClient;
+import com.teamon5.livepick.product.domain.ProductInputException;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -15,30 +15,27 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class SellerInventoryCommands {
 
-  private final ShopClient shops;
-  private final ProductAccessPolicy access;
-  private final ProductOptionCombinationRepository options;
-  private final ProductInventoryRepository inventory;
-  private final ProductContentsStore contents;
-  private final ProductViewRefresher views;
+  private final ShopOwnership shops;
+  private final InventoryMovementStore inventory;
 
   public record Stock(UUID optionUuid, int stockQuantity) {}
 
   public Stock save(UUID actor, UUID shop, UUID product, UUID option, Integer expected, int quantity) {
     shops.authorizedShopName(actor, shop);
-    var owned = access.lockOwned(actor, shop, product);
-    long id = options.findByProductIdAndCombinationUuidAndCombinationStatus(
-        owned.getProductId(), option, "ACTIVE").orElseThrow(ProductOptionService.OptionNotFound::new)
-        .getOptionCombinationId();
-    boolean exists = inventory.findByOptionCombinationId(id).isPresent();
-    if (expected == null && exists) {
+    var stock = inventory.lockSellerStock(actor, shop, product, option);
+    if (quantity < 0 || (expected != null && expected < 0)) {
+      throw new ProductInputException("기존 수량과 목표 수량에 0 이상의 정수를 입력해 주세요.");
+    }
+    if (expected == null && stock.quantity() != null) {
       throw new ProductFailure(Kind.STOCK_CONFLICT);
     }
-    if (expected != null && !exists) {
+    if (expected != null && stock.quantity() == null) {
       throw new InventoryNotFound();
     }
-    contents.setStock(id, quantity, expected == null ? 0 : expected, actor);
-    views.refreshInventory(owned);
+    if (expected != null && !expected.equals(stock.quantity())) {
+      throw new ProductFailure(Kind.STOCK_CONFLICT);
+    }
+    inventory.saveSellerStock(stock, actor, quantity);
     return new Stock(option, quantity);
   }
 

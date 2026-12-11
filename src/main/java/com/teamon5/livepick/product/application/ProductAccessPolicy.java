@@ -11,7 +11,7 @@ import static com.teamon5.livepick.product.domain.ProductFailure.Kind.SHOP_ACCES
 
 @Service
 @RequiredArgsConstructor
-class ProductAccessPolicy {
+public class ProductAccessPolicy {
 
   private final ProductRepository products;
 
@@ -21,7 +21,7 @@ class ProductAccessPolicy {
     return verifyCreator(current, actor);
   }
 
-  ProductEntity lockOwned(UUID actor, UUID shop, UUID product) {
+  public ProductEntity lockOwned(UUID actor, UUID shop, UUID product) {
     var current = products.findForUpdateByShopUuidAndProductUuidAndDeletedAtIsNull(shop, product)
         .orElseThrow(ProductNotFound::new);
     return verifyCreator(current, actor);

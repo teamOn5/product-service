@@ -1,6 +1,7 @@
 package com.teamon5.livepick.product.infrastructure;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.teamon5.livepick.product.application.port.out.ShopOwnership;
 import com.teamon5.livepick.product.domain.ProductFailure;
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -16,7 +17,7 @@ import static com.teamon5.livepick.product.domain.ProductFailure.Kind.REFERENCE_
 import static com.teamon5.livepick.product.domain.ProductFailure.Kind.SHOP_ACCESS_DENIED;
 
 @org.springframework.stereotype.Component
-public class ShopClient {
+public class ShopClient implements ShopOwnership {
 
   private final RestClient referenceClient;
   private final String shopBaseUrl;
@@ -33,6 +34,7 @@ public class ShopClient {
     referenceClient = RestClient.builder().requestFactory(requestFactory).build();
   }
 
+  @Override
   public String authorizedShopName(UUID sellerId, UUID shopId) {
     try {
       var response = referenceClient.get()

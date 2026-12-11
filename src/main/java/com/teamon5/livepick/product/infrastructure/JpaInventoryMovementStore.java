@@ -1,10 +1,12 @@
 package com.teamon5.livepick.product.infrastructure;
 
+import com.teamon5.livepick.product.application.ProductAccessPolicy;
 import com.teamon5.livepick.product.application.ProductOptionService.OptionNotFound;
 import com.teamon5.livepick.product.application.ProductViewRefresher;
 import com.teamon5.livepick.product.application.port.out.InventoryMovementStore;
 import com.teamon5.livepick.product.domain.ProductFailure;
 import com.teamon5.livepick.product.domain.ProductFailure.Kind;
+import com.teamon5.livepick.product.domain.models.ProductInventoryEntity;
 import com.teamon5.livepick.product.domain.models.ProductInventoryHistoryEntity;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,6 +24,33 @@ class JpaInventoryMovementStore implements InventoryMovementStore {
   private final ProductOptionCombinationRepository options;
   private final ProductRepository products;
   private final ProductViewRefresher projections;
+  private final ProductAccessPolicy access;
+
+  @Override
+  public SellerStock lockSellerStock(UUID actor, UUID shop, UUID product, UUID option) {
+    var owned = access.lockOwned(actor, shop, product);
+    long id = options.findByProductIdAndCombinationUuidAndCombinationStatus(
+        owned.getProductId(), option, "ACTIVE").orElseThrow(OptionNotFound::new)
+        .getOptionCombinationId();
+    Integer quantity = inventories.findByOptionCombinationId(id)
+        .map(ProductInventoryEntity::getStockQuantity).orElse(null);
+    return new SellerStock(owned.getProductId(), id, quantity);
+  }
+
+  @Override
+  public void saveSellerStock(SellerStock stock, UUID actor, int quantity) {
+    long id = stock.combinationId();
+    if (stock.quantity() == null) {
+      inventories.save(ProductInventoryEntity.create(id, quantity));
+    } else if (stock.quantity() != quantity) {
+      inventories.findByOptionCombinationId(id).orElseThrow().changeStock(quantity);
+    }
+    int before = stock.quantity() == null ? 0 : stock.quantity();
+    if (before != quantity) {
+      history.save(ProductInventoryHistoryEntity.adjustment(id, before, quantity, actor));
+    }
+    projections.refreshInventory(products.getReferenceById(stock.productId()));
+  }
 
   @Override
   public Stock lockStock(UUID optionUuid) {
