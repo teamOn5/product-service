@@ -10,7 +10,7 @@ Gateway Swagger의 **Authorize**에 로그인으로 받은 액세스 토큰을 �
 
 `PATCH`에서 생략한 필드는 유지한다. 할인가는 `salePrice`로 설정하고 `clearSalePrice: true`로 해제한다. `representativeImage`는 대표 이미지를 교체한다. `images`와 `detailImages`는 전달한 목록으로 해당 유형을 교체하며 빈 배열을 보내면 해당 유형의 이미지를 모두 제거한다.
 
-`options`를 보내면 판매 옵션의 전체 목록을 갱신한다. 기존 조합을 수정할 때는 조회 응답의 `combinationUuid`와 같은 옵션 값 조합을 보낸다. 새로운 값 조합에는 UUID를 생략한다. 목록에서 빠진 기존 조합은 비활성화하고 재고와 이력은 보존한다. `stockQuantity`는 설정할 재고 수량이다.
+`options`를 보내면 판매 옵션의 전체 목록을 갱신한다. 기존 조합을 수정할 때는 조회 응답의 `combinationUuid`와 같은 옵션 값 조합을 보낸다. 새로운 값 조합에는 UUID를 생략한다. 목록에서 빠진 기존 조합은 비활성화하고 재고와 이력은 보존한다. `stockQuantity`는 설정할 재고 수량이다. 기존 조합에는 조회 시점의 수량을 `expectedQuantity`로 함께 보낸다. 현재 수량과 다르면 409를 반환하며 전체 수정이 롤백된다.
 
 판매자와 공개 목록·상세 응답은 `contents`에서 대표·상품·상세 이미지, 옵션 조합 UUID와 옵션별 재고를 제공한다. 판매자 조회에는 등록자 UUID도 표시한다.
 

@@ -2,7 +2,7 @@ package com.teamon5.livepick.product.presentation;
 
 import static com.teamon5.livepick.product.presentation.SellerProductController.requireAccountId;
 
-import com.teamon5.livepick.product.application.ProductContents.Option;
+import com.teamon5.livepick.product.application.ProductOptionService.OptionInfo;
 import com.teamon5.livepick.product.application.ProductOptionService;
 import com.teamon5.livepick.product.application.ProductOptionService.OptionPage;
 import com.teamon5.livepick.product.presentation.request.ProductOptionCreateRequest;
@@ -42,7 +42,7 @@ public class SellerProductOptionController {
 
   @PostMapping
   @Operation(summary = "옵션 등록")
-  public ResponseEntity<Option> createOption(
+  public ResponseEntity<OptionInfo> createOption(
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
       @Parameter(hidden = true) @RequestHeader(value = "X-Account-Id", required = false)
@@ -69,7 +69,7 @@ public class SellerProductOptionController {
 
   @GetMapping("/{optionUuid}")
   @Operation(summary = "옵션 상세 조회")
-  public Option getOption(
+  public OptionInfo getOption(
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
       @PathVariable UUID optionUuid,
@@ -80,8 +80,8 @@ public class SellerProductOptionController {
   }
 
   @PatchMapping("/{optionUuid}")
-  @Operation(summary = "옵션 추가금 및 재고 수정")
-  public Option updateOption(
+  @Operation(summary = "옵션 추가금 수정")
+  public OptionInfo updateOption(
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
       @PathVariable UUID optionUuid,
@@ -89,7 +89,7 @@ public class SellerProductOptionController {
           UUID accountId,
       @Valid @RequestBody ProductOptionUpdateRequest request) {
     return options.updateOption(
-        requireAccountId(accountId), shopUuid, productUuid, optionUuid, request.additionalPrice(), request.stockQuantity());
+        requireAccountId(accountId), shopUuid, productUuid, optionUuid, request.additionalPrice());
   }
 
   @DeleteMapping("/{optionUuid}")

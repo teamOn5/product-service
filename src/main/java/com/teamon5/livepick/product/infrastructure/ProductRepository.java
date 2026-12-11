@@ -21,6 +21,9 @@ public interface ProductRepository extends
   Optional<ProductEntity> findForUpdateByShopUuidAndProductUuidAndDeletedAtIsNull(
       UUID shopUuid, UUID productUuid);
 
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  Optional<ProductEntity> findForUpdateByProductId(long productId);
+
   interface ListItem {
 
     long getProductId();

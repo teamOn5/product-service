@@ -8,5 +8,11 @@ public interface ProductOptionReadRepository extends JpaRepository<ProductOption
 
   List<ProductOptionReadEntity> findByProductId(long productId);
 
+  java.util.Optional<ProductOptionReadEntity> findByProductIdAndCombinationUuid(
+      long productId, java.util.UUID combinationUuid);
+
+  org.springframework.data.domain.Page<ProductOptionReadEntity> findByProductIdOrderByOptionCombinationId(
+      long productId, org.springframework.data.domain.Pageable pageable);
+
   void deleteByProductId(long productId);
 }
