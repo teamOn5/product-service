@@ -21,6 +21,11 @@ public class InternalProductQuery {
         .orElseThrow(ProductCatalog.ProductNotFound::new);
   }
 
+  public InternalProductOptionSummary getOption(UUID productUuid, UUID productOptionUuid) {
+    return products.findVisibleOption(productUuid, productOptionUuid)
+        .orElseThrow(ProductOptionService.OptionNotFound::new);
+  }
+
   public List<InternalProductSummary> getProducts(List<UUID> uuids) {
     var ids = uuids.stream().distinct().toList();
     var found = products.findVisibleSummaries(ids).stream()

@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice(assignableTypes = {SellerProductController.class, PublicProductController.class,
     SellerProductOptionController.class, InternalProductController.class, InternalInventoryController.class,
-    SellerInventoryController.class})
+    SellerInventoryController.class, InternalOrderInventoryController.class})
 class ProductExceptionHandler {
 
   private ProblemDetail problem(HttpStatus status, String code, String message) {

@@ -22,6 +22,14 @@ public interface ProductOptionCombinationRepository
       """)
   Optional<UUID> uuidOf(long id);
 
+  @org.springframework.data.jpa.repository.Query("""
+      select c.combinationUuid from ProductOptionCombinationEntity c
+      where c.productId = :productId and c.combinationStatus = 'ACTIVE'
+        and not exists (select 1 from ProductOptionCombinationValueEntity v
+                        where v.optionCombinationId = c.optionCombinationId)
+      """)
+  Optional<UUID> findDefaultOption(long productId);
+
   Optional<ProductOptionCombinationEntity> findByCombinationUuid(UUID uuid);
 
   Optional<ProductOptionCombinationEntity> findByProductIdAndCombinationUuidAndCombinationStatus(
