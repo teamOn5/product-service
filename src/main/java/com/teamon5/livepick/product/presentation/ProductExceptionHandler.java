@@ -49,6 +49,12 @@ class ProductExceptionHandler {
     return problem(HttpStatus.NOT_FOUND, "PRODUCT4042", "등록된 재고가 없습니다.");
   }
 
+  @ExceptionHandler(
+      com.teamon5.livepick.product.application.InternalProductQuery.OptionSelectionRequired.class)
+  ProblemDetail optionSelectionRequired() {
+    return problem(HttpStatus.CONFLICT, "PRODUCT4096", "조회할 상품 옵션 UUID를 지정해 주세요.");
+  }
+
   @ExceptionHandler(OptionNotFound.class)
   ProblemDetail optionNotFound() {
     return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "상품 옵션을 찾을 수 없습니다.");
