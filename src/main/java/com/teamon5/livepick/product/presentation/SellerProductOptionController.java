@@ -1,7 +1,6 @@
 package com.teamon5.livepick.product.presentation;
 
-import static com.teamon5.livepick.product.presentation.SellerProductController.requireAccountId;
-
+import com.msa.common.auth.AuthContextHolder;
 import com.teamon5.livepick.product.application.ProductOptionService.OptionInfo;
 import com.teamon5.livepick.product.application.ProductOptionService;
 import com.teamon5.livepick.product.application.ProductOptionService.OptionPage;
@@ -9,7 +8,6 @@ import com.teamon5.livepick.product.presentation.request.ProductOptionCreateRequ
 import com.teamon5.livepick.product.presentation.request.ProductOptionUpdateRequest;
 import com.teamon5.livepick.product.presentation.request.SellerProductListRequest;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -25,7 +23,6 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -45,11 +42,9 @@ public class SellerProductOptionController {
   public ResponseEntity<OptionInfo> createOption(
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
-      @Parameter(hidden = true) @RequestHeader(value = "X-Account-Id", required = false)
-          UUID accountId,
       @Valid @RequestBody ProductOptionCreateRequest request) {
     var option = options.createOption(
-        requireAccountId(accountId), shopUuid, productUuid, request.toOption());
+        AuthContextHolder.require().accountId(), shopUuid, productUuid, request.toOption());
     var location = ServletUriComponentsBuilder.fromCurrentRequestUri().path("/{uuid}")
         .buildAndExpand(option.combinationUuid()).toUri();
     return ResponseEntity.created(location).body(option);
@@ -60,11 +55,9 @@ public class SellerProductOptionController {
   public OptionPage listOptions(
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
-      @Parameter(hidden = true) @RequestHeader(value = "X-Account-Id", required = false)
-          UUID accountId,
       @Valid @ParameterObject @ModelAttribute SellerProductListRequest request) {
     return options.listOptions(
-        requireAccountId(accountId), shopUuid, productUuid, request.page(), request.size());
+        AuthContextHolder.require().accountId(), shopUuid, productUuid, request.page(), request.size());
   }
 
   @GetMapping("/{optionUuid}")
@@ -72,11 +65,9 @@ public class SellerProductOptionController {
   public OptionInfo getOption(
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
-      @PathVariable UUID optionUuid,
-      @Parameter(hidden = true) @RequestHeader(value = "X-Account-Id", required = false)
-          UUID accountId) {
+      @PathVariable UUID optionUuid) {
     return options.getOption(
-        requireAccountId(accountId), shopUuid, productUuid, optionUuid);
+        AuthContextHolder.require().accountId(), shopUuid, productUuid, optionUuid);
   }
 
   @PatchMapping("/{optionUuid}")
@@ -85,11 +76,9 @@ public class SellerProductOptionController {
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
       @PathVariable UUID optionUuid,
-      @Parameter(hidden = true) @RequestHeader(value = "X-Account-Id", required = false)
-          UUID accountId,
       @Valid @RequestBody ProductOptionUpdateRequest request) {
     return options.updateOption(
-        requireAccountId(accountId), shopUuid, productUuid, optionUuid, request.additionalPrice());
+        AuthContextHolder.require().accountId(), shopUuid, productUuid, optionUuid, request.additionalPrice());
   }
 
   @DeleteMapping("/{optionUuid}")
@@ -98,10 +87,8 @@ public class SellerProductOptionController {
   public void deleteOption(
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
-      @PathVariable UUID optionUuid,
-      @Parameter(hidden = true) @RequestHeader(value = "X-Account-Id", required = false)
-          UUID accountId) {
+      @PathVariable UUID optionUuid) {
     options.deleteOption(
-        requireAccountId(accountId), shopUuid, productUuid, optionUuid);
+        AuthContextHolder.require().accountId(), shopUuid, productUuid, optionUuid);
   }
 }

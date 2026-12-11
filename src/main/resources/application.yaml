@@ -50,3 +50,16 @@ springdoc:
     path: /api/product/v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+
+common:
+  auth:
+    access-rules:
+      - paths:
+          - /api/v1/seller/**
+        roles:
+          - SELLER
+          - MANAGER
+    internal-token:
+      mode: ${COMMON_AUTH_INTERNAL_TOKEN_MODE:LOG}
+      excluded-paths: /actuator/**,/v3/api-docs/**,/api/product/v3/api-docs/**,/swagger-ui/**,/swagger-ui.html,/error
