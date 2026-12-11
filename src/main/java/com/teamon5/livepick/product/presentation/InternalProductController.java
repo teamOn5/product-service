@@ -1,5 +1,6 @@
 package com.teamon5.livepick.product.presentation;
 
+import com.teamon5.livepick.product.application.InternalProductOptionSummary;
 import com.teamon5.livepick.product.application.InternalProductQuery;
 import com.teamon5.livepick.product.application.InternalProductSummary;
 import com.teamon5.livepick.product.presentation.request.InternalProductLookupRequest;
@@ -26,6 +27,18 @@ import org.springframework.web.bind.annotation.RestController;
 public class InternalProductController {
 
   private final InternalProductQuery products;
+
+  @GetMapping("/{productUuid}/options/{productOptionUuid}")
+  @Operation(summary = "연결 상품 옵션 한 건 조회", responses = {
+      @ApiResponse(responseCode = "200", description = "상품 옵션 카드", useReturnTypeSchema = true),
+      @ApiResponse(responseCode = "400", description = "UUID 형식 오류", content = @Content),
+      @ApiResponse(responseCode = "404", description = "조회 가능한 상품 또는 옵션이 없음",
+          content = @Content)})
+  public InternalProductOptionSummary getOption(
+      @Parameter(description = "상품 공개 UUID") @PathVariable UUID productUuid,
+      @Parameter(description = "상품 옵션 조합 UUID") @PathVariable UUID productOptionUuid) {
+    return products.getOption(productUuid, productOptionUuid);
+  }
 
   @GetMapping("/{productUuid}")
   @Operation(summary = "연결 상품 한 건 조회", description = "노출 중인 상품의 카드 정보를 반환합니다.",
