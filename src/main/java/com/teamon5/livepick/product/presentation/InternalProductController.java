@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @RestController
 @RequiredArgsConstructor
@@ -41,16 +42,19 @@ public class InternalProductController {
   }
 
   @GetMapping("/{productUuid}")
-  @Operation(summary = "연결 상품 한 건 조회", description = "노출 중인 상품의 카드 정보를 반환합니다.",
+  @Operation(summary = "연결 상품 한 건 조회", description = "활성 옵션이 하나면 함께 반환합니다. 여러 개면 옵션 UUID를 지정합니다.",
       responses = {
           @ApiResponse(responseCode = "200", description = "상품 정보", useReturnTypeSchema = true),
           @ApiResponse(responseCode = "400", description = "UUID 형식 오류", content = @Content),
-          @ApiResponse(responseCode = "404", description = "미등록·삭제·비노출·초안 상품",
+          @ApiResponse(responseCode = "404", description = "조회 가능한 상품 또는 옵션이 없음", content = @Content),
+          @ApiResponse(responseCode = "409", description = "여러 옵션 중 하나를 선택해야 함",
               content = @Content)})
-  public InternalProductSummary getProduct(
+  public InternalProductOptionSummary getProduct(
       @Parameter(description = "상품 UUID", example = "ca0bcaf9-c946-4394-880a-f8faf98f94be")
-      @PathVariable UUID productUuid) {
-    return products.getProduct(productUuid);
+      @PathVariable UUID productUuid,
+      @Parameter(description = "활성 옵션이 여러 개인 상품에서 선택할 옵션 조합 UUID")
+      @RequestParam(required = false) UUID productOptionUuid) {
+    return products.getProduct(productUuid, productOptionUuid);
   }
 
   @GetMapping
