@@ -4,19 +4,22 @@ server:
 
 spring:
   application:
-    name: notification-service
+    name: product-service
   datasource:
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
   data:
     redis:
       host: ${SPRING_DATA_REDIS_HOST}
       port: ${SPRING_DATA_REDIS_PORT}
       password: ${SPRING_DATA_REDIS_PASSWORD}
-    mongodb:
-      uri: ${SPRING_DATA_MONGODB_URI}
+  mongodb:
+    uri: ${SPRING_DATA_MONGODB_URI:${LOCAL_MONGODB_URI:mongodb://localhost:27017/product_db}}
 
 eureka:
   client:
@@ -26,6 +29,12 @@ eureka:
     fetch-registry: true
   instance:
     prefer-ip-address: true
+
+livepick:
+  product:
+    registration:
+      shop-base-url: ${PRODUCT_SHOP_BASE_URL:}
+      category-base-url: ${PRODUCT_CATEGORY_BASE_URL:}
 
 management:
   endpoints:
@@ -38,6 +47,6 @@ management:
 
 springdoc:
   api-docs:
-    path: /api/notifications/v3/api-docs
+    path: /api/product/v3/api-docs
   swagger-ui:
     path: /swagger-ui.html

@@ -23,7 +23,6 @@ jobs:
     env:
       GITHUB_USERNAME: ${{ github.actor }}
       GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
-
     steps:
       - name: 1. 코드 체크아웃
         uses: actions/checkout@v4
