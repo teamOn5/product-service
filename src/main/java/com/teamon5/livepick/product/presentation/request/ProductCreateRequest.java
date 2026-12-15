@@ -1,6 +1,7 @@
 package com.teamon5.livepick.product.presentation.request;
 
 import com.teamon5.livepick.product.application.ProductContents;
+import com.teamon5.livepick.product.application.ProductContents.Image;
 import com.teamon5.livepick.product.domain.ProductRegistration;
 import com.teamon5.livepick.product.domain.ProductRegistration.SaleStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 
 public record ProductCreateRequest(
     @NotNull UUID categoryId,
@@ -43,11 +45,11 @@ public record ProductCreateRequest(
         regularPrice, salePrice, saleStatus);
   }
 
-  public ProductContents toContents() {
-    return new ProductContents(representativeImage.toImage(),
-        images == null ? List.of() : images.stream().map(ProductImageRequest::toImage).toList(),
+  public ProductContents toContents(Function<UUID, Image> resolve) {
+    return new ProductContents(representativeImage.toImage(resolve),
+        images == null ? List.of() : images.stream().map(image -> image.toImage(resolve)).toList(),
         detailImages == null ? List.of()
-            : detailImages.stream().map(ProductImageRequest::toImage).toList(),
+            : detailImages.stream().map(image -> image.toImage(resolve)).toList(),
         options.stream().map(ProductOptionRequest::toOption).toList());
   }
 }

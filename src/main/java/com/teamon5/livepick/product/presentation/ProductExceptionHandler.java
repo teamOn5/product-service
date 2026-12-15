@@ -4,14 +4,17 @@ import com.teamon5.livepick.product.application.ProductCatalog.ProductNotFound;
 import com.teamon5.livepick.product.domain.ProductFailure;
 import com.teamon5.livepick.product.application.ProductOptionService.OptionNotFound;
 import com.teamon5.livepick.product.domain.ProductInputException;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+@Order(0)
 @RestControllerAdvice(assignableTypes = {SellerProductController.class, PublicProductController.class,
     SellerProductOptionController.class, InternalProductController.class, InternalInventoryController.class,
-    SellerInventoryController.class, InternalOrderInventoryController.class})
+    SellerInventoryController.class, InternalOrderInventoryController.class,
+    SellerProductMediaController.class, ProductMediaController.class})
 class ProductExceptionHandler {
 
   private ProblemDetail problem(HttpStatus status, String code, String message) {
@@ -28,6 +31,11 @@ class ProductExceptionHandler {
   @ExceptionHandler(ProductFailure.class)
   ProblemDetail rejectedRequest(ProductFailure ex) {
     return switch (ex.reason()) {
+      case MEDIA_NOT_FOUND -> problem(HttpStatus.NOT_FOUND, "PRODUCT4043", "이미지를 찾을 수 없습니다.");
+      case MEDIA_UPLOAD_CONFLICT -> problem(HttpStatus.CONFLICT, "PRODUCT4097",
+          "업로드가 완료되지 않았거나 만료됐습니다. 파일 형식과 크기를 확인해 주세요.");
+      case MEDIA_STORAGE_UNAVAILABLE -> problem(HttpStatus.SERVICE_UNAVAILABLE, "PRODUCT5030",
+          "이미지 저장소를 사용할 수 없습니다.");
       case REQUEST_CONFLICT -> problem(HttpStatus.CONFLICT, "PRODUCT4092", "이미 사용된 요청 ID입니다.");
       case NOT_FOR_SALE -> problem(HttpStatus.CONFLICT, "PRODUCT4093", "판매할 수 없는 옵션입니다.");
       case INSUFFICIENT_STOCK -> problem(HttpStatus.CONFLICT, "PRODUCT4094", "재고가 부족합니다.");

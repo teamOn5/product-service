@@ -1,7 +1,6 @@
 package com.teamon5.livepick.product.presentation;
 
-import static com.teamon5.livepick.product.presentation.SellerProductController.requireAccountId;
-
+import com.msa.common.auth.AuthContextHolder;
 import com.teamon5.livepick.product.application.InventoryQueryService;
 import com.teamon5.livepick.product.application.ProductContents.Option;
 import com.teamon5.livepick.product.application.SellerInventoryCommands;
@@ -10,7 +9,6 @@ import com.teamon5.livepick.product.application.port.out.InventoryReadPort.Optio
 import com.teamon5.livepick.product.presentation.request.SellerProductListRequest;
 import com.teamon5.livepick.product.presentation.request.StockQuantity;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -26,7 +24,6 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -53,9 +50,8 @@ public class SellerInventoryController {
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
       @PathVariable UUID optionUuid,
-      @Parameter(hidden = true) @RequestHeader(value = "X-Account-Id", required = false) UUID accountId,
       @Valid @RequestBody RegisterStock request) {
-    return commands.save(requireAccountId(accountId), shopUuid, productUuid, optionUuid, null, request.stockQuantity());
+    return commands.save(AuthContextHolder.require().accountId(), shopUuid, productUuid, optionUuid, null, request.stockQuantity());
   }
 
   @GetMapping("/{optionUuid}")
@@ -63,9 +59,8 @@ public class SellerInventoryController {
   public Option getInventory(
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
-      @PathVariable UUID optionUuid,
-      @Parameter(hidden = true) @RequestHeader(value = "X-Account-Id", required = false) UUID accountId) {
-    return queries.getOption(requireAccountId(accountId), shopUuid, productUuid, optionUuid);
+      @PathVariable UUID optionUuid) {
+    return queries.getOption(AuthContextHolder.require().accountId(), shopUuid, productUuid, optionUuid);
   }
 
   @GetMapping
@@ -73,9 +68,8 @@ public class SellerInventoryController {
   public OptionPage listInventories(
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
-      @Parameter(hidden = true) @RequestHeader(value = "X-Account-Id", required = false) UUID accountId,
       @Valid @ModelAttribute @ParameterObject SellerProductListRequest request) {
-    return queries.listOptions(requireAccountId(accountId), shopUuid, productUuid, request.page(), request.size());
+    return queries.listOptions(AuthContextHolder.require().accountId(), shopUuid, productUuid, request.page(), request.size());
   }
 
   @PatchMapping("/{optionUuid}")
@@ -84,8 +78,7 @@ public class SellerInventoryController {
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
       @PathVariable UUID optionUuid,
-      @Parameter(hidden = true) @RequestHeader(value = "X-Account-Id", required = false) UUID accountId,
       @Valid @RequestBody UpdateStock request) {
-    return commands.save(requireAccountId(accountId), shopUuid, productUuid, optionUuid, request.expectedQuantity(), request.stockQuantity());
+    return commands.save(AuthContextHolder.require().accountId(), shopUuid, productUuid, optionUuid, request.expectedQuantity(), request.stockQuantity());
   }
 }

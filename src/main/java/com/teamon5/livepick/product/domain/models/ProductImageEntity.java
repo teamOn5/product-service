@@ -39,6 +39,10 @@ public class ProductImageEntity {
   @Column(name = "image_uuid", nullable = false, length = 36)
   private UUID imageUuid;
 
+  @JdbcTypeCode(SqlTypes.CHAR)
+  @Column(name = "media_id", length = 36)
+  private UUID mediaId;
+
   @Column(name = "image_url", nullable = false, length = 1000)
   private String imageUrl;
 
@@ -75,10 +79,11 @@ public class ProductImageEntity {
   private LocalDateTime deletedAt;
 
   public static ProductImageEntity create(long productId, String url, String contentType,
-      long sizeBytes, String type, boolean representative, int order) {
+      long sizeBytes, String type, boolean representative, int order, UUID mediaId) {
     var image = new ProductImageEntity();
     image.productId = productId;
     image.imageUuid = UUID.randomUUID();
+    image.mediaId = mediaId;
     image.imageUrl = url;
     image.contentType = contentType;
     image.sizeBytes = sizeBytes;
