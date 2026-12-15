@@ -41,7 +41,7 @@
 
 상품 화면에서 쓰는 `PRODUCT_THUMBNAIL`, `PRODUCT_DETAIL`, `PRODUCT_CONTENT`는 화면 분류다. 현재 상품 미디어 API는 `PRODUCT_IMAGE`를 받는다. 대표·상세 구분은 상품 등록 요청의 `representativeImage`, `detailImages`에서 표현한다. 파일 크기 제한은 API 기준 10 MiB다.
 
-확인한 `gateway-server`의 `develop`에는 라이브 미디어 공개 GET 규칙이 있으나 `/api/v1/products/media/{mediaId}`는 공개 GET 목록에 없다. 해당 규칙이 운영에도 같으면 일반 이미지 태그로 접근할 때 `302`에 도달하지 못한다.
+게이트웨이 `isPublicCatalogGet`에 `/api/v1/products/media/**` GET을 허용해야 로그아웃·`<img>` 접근이 `302`까지 도달한다.
 
 ## 로컬 설정
 
