@@ -144,7 +144,7 @@ class ProductContentsStore {
 
   private void saveImage(long productId, Image image, String type, boolean representative, int index) {
     images.save(ProductImageEntity.create(productId, image.imageUrl(), image.contentType(),
-        image.sizeBytes(), type, representative, index));
+        image.sizeBytes(), type, representative, index, image.mediaId()));
   }
 
   private static Image image(ProductImageEntity row) {

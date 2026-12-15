@@ -39,7 +39,7 @@ public class ShopClient implements ShopOwnership {
     try {
       var response = referenceClient.get()
           .uri(referenceUrl(shopBaseUrl, "/api/v1/seller/shop/{shopUuid}"), shopId)
-          .header("X-User-UUID", sellerId.toString())
+          .header("X-Account-Id", sellerId.toString())
           .retrieve()
           .body(new ParameterizedTypeReference<Envelope<SellerShop>>() {});
       SellerShop sellerShop = response == null ? null : response.data();
