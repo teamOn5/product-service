@@ -74,12 +74,12 @@ class ProductContentsStore {
     for (Long productId : productIds) {
       var rows = byImage.getOrDefault(productId, List.of());
       Image representative = rows.stream().filter(ProductImageEntity::isRepresentative)
-          .map(ProductContentsStore::image).findFirst().orElse(null);
+          .map(this::image).findFirst().orElse(null);
       List<Image> productImages = rows.stream()
           .filter(row -> !row.isRepresentative() && "PRODUCT".equals(row.getImageType()))
-          .map(ProductContentsStore::image).toList();
+          .map(this::image).toList();
       List<Image> detailImages = rows.stream().filter(row -> "DETAIL".equals(row.getImageType()))
-          .map(ProductContentsStore::image).toList();
+          .map(this::image).toList();
       result.put(productId, new ProductContents(representative, productImages, detailImages,
           byOption.getOrDefault(productId, List.of())));
     }
