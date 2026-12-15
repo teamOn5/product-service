@@ -7,6 +7,7 @@ on:
 env:
   SERVICE_NAME: product-service
 
+
 permissions:
   contents: read
   packages: read
