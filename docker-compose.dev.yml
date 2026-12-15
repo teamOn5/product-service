@@ -14,6 +14,7 @@ services:
       - spharos
     environment:
       - JAVA_TOOL_OPTIONS=-Xms128m -Xmx256m -XX:+UseG1GC
+      - SERVER_PORT=8080
       - SPRING_PROFILES_ACTIVE=dev
       - INTERNAL_TOKEN_SECRET=${INTERNAL_TOKEN_SECRET:-}
       - SPRING_DATASOURCE_URL=jdbc:mysql://notification-mysql:3306/product_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8
@@ -28,4 +29,15 @@ services:
       - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka:8761/eureka/
       - EUREKA_INSTANCE_IP_ADDRESS=192.168.10.141
       - EUREKA_INSTANCE_NON_SECURE_PORT=8087
+      - AWS_S3_BUCKET=${AWS_S3_BUCKET:-}
+      - AWS_S3_REGION=${AWS_S3_REGION:-ap-northeast-2}
+      - AWS_PROFILE=${AWS_PROFILE:-livepick-dev}
+      - MEDIA_UPLOAD_TTL_SECONDS=${MEDIA_UPLOAD_TTL_SECONDS:-300}
+      - MEDIA_DOWNLOAD_TTL_SECONDS=${MEDIA_DOWNLOAD_TTL_SECONDS:-600}
+      - MEDIA_API_ORIGIN=${MEDIA_API_ORIGIN:-}
+      - PRODUCT_SHOP_BASE_URL=${PRODUCT_SHOP_BASE_URL:-}
+      - PRODUCT_CATEGORY_BASE_URL=${PRODUCT_CATEGORY_BASE_URL:-}
+    volumes:
+      - ${USERPROFILE}/.aws/config:/root/.aws/config:ro
+      - ${USERPROFILE}/.aws/credentials:/root/.aws/credentials:ro
     restart: always

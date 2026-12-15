@@ -10,7 +10,14 @@ public record ProductContents(
     return new ProductContents(null, List.of(), List.of(), List.of());
   }
 
-  public record Image(UUID imageUuid, String imageUrl, String contentType, Long sizeBytes) {}
+  public record Image(
+      UUID imageUuid, String imageUrl, String contentType, Long sizeBytes,
+      @com.fasterxml.jackson.annotation.JsonIgnore UUID mediaId) {
+
+    public Image(UUID imageUuid, String imageUrl, String contentType, Long sizeBytes) {
+      this(imageUuid, imageUrl, contentType, sizeBytes, null);
+    }
+  }
 
   public record Option(
       UUID combinationUuid, List<Selection> values, long additionalPrice, int stockQuantity,

@@ -50,6 +50,14 @@ jobs:
         env:
           SPRING_DATA_MONGODB_URI: ${{ secrets.SPRING_DATA_MONGODB_URI }}
           INTERNAL_TOKEN_SECRET: ${{ secrets.INTERNAL_TOKEN_SECRET }}
+          AWS_S3_BUCKET: ${{ secrets.AWS_S3_BUCKET }}
+          AWS_S3_REGION: ${{ secrets.AWS_S3_REGION }}
+          AWS_PROFILE: ${{ vars.AWS_PROFILE || 'livepick-dev' }}
+          MEDIA_UPLOAD_TTL_SECONDS: ${{ vars.MEDIA_UPLOAD_TTL_SECONDS }}
+          MEDIA_DOWNLOAD_TTL_SECONDS: ${{ vars.MEDIA_DOWNLOAD_TTL_SECONDS }}
+          MEDIA_API_ORIGIN: ${{ vars.MEDIA_API_ORIGIN }}
+          PRODUCT_SHOP_BASE_URL: ${{ vars.PRODUCT_SHOP_BASE_URL }}
+          PRODUCT_CATEGORY_BASE_URL: ${{ vars.PRODUCT_CATEGORY_BASE_URL }}
         run: |
           docker rm -f app-product-service 2>$null
           docker compose -f docker-compose.dev.yml down --remove-orphans

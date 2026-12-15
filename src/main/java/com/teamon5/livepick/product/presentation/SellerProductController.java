@@ -4,6 +4,7 @@ import com.msa.common.auth.AuthContextHolder;
 import com.teamon5.livepick.product.application.ManageProducts;
 import com.teamon5.livepick.product.application.ProductCatalog.Detail;
 import com.teamon5.livepick.product.application.ProductCatalog.Page;
+import com.teamon5.livepick.product.application.ProductMediaService;
 import com.teamon5.livepick.product.presentation.request.ProductCreateRequest;
 import com.teamon5.livepick.product.presentation.request.ProductUpdateRequest;
 import com.teamon5.livepick.product.presentation.request.SellerProductListRequest;
@@ -35,8 +36,11 @@ public class SellerProductController {
 
   private final ManageProducts manageProducts;
 
-  public SellerProductController(ManageProducts manageProducts) {
+  private final ProductMediaService media;
+
+  public SellerProductController(ManageProducts manageProducts, ProductMediaService media) {
     this.manageProducts = manageProducts;
+    this.media = media;
   }
 
   @PostMapping
@@ -44,9 +48,9 @@ public class SellerProductController {
   public ResponseEntity<Response> createProduct(
       @PathVariable UUID shopUuid,
       @Valid @RequestBody ProductCreateRequest request) {
-    UUID productUuid =
-        manageProducts.createProduct(AuthContextHolder.require().accountId(), shopUuid, request.toRegistration(),
-            request.toContents());
+    UUID actor = AuthContextHolder.require().accountId();
+    UUID productUuid = manageProducts.createProduct(actor, shopUuid, request.toRegistration(),
+        request.toContents(id -> media.resolve(actor, shopUuid, id)));
     return ResponseEntity.created(URI.create(
         "/api/v1/seller/shops/" + shopUuid + "/products/" + productUuid))
         .body(new Response(productUuid));
@@ -74,8 +78,9 @@ public class SellerProductController {
       @PathVariable UUID shopUuid,
       @PathVariable UUID productUuid,
       @Valid @RequestBody ProductUpdateRequest request) {
-    return manageProducts.update(AuthContextHolder.require().accountId(), shopUuid, productUuid, request.toPatch(),
-        request.toContents());
+    UUID actor = AuthContextHolder.require().accountId();
+    return manageProducts.update(actor, shopUuid, productUuid, request.toPatch(),
+        request.toContents(id -> media.resolve(actor, shopUuid, id)));
   }
 
   @DeleteMapping("/{productUuid}")
