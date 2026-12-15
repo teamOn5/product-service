@@ -55,7 +55,7 @@ class ProductMediaServiceTest {
     var signed = URI.create("https://bucket.example.com/image.png?signature=temporary");
     when(storage.presignRead(key, Duration.ofSeconds(120))).thenReturn(signed);
 
-    var response = new ProductMediaController(service).getMedia(id);
+    var response = new ProductMediaController(service).download(id);
 
     assertThat(response.getStatusCode().value()).isEqualTo(302);
     assertThat(response.getHeaders().getLocation()).isEqualTo(signed);
