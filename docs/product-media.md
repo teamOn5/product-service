@@ -29,11 +29,12 @@
 
 ## 이미지 조회
 
-- 업로드 완료 응답의 `fileUrl`과 해당 `mediaId`로 등록한 상품의 이미지 URL은 `/api/v1/products/media/{mediaId}`를 가리킨다. 프론트엔드와 API 호스트가 다르면 `MEDIA_API_ORIGIN`에 게이트웨이의 전체 origin을 설정한다.
-- `GET /api/v1/products/media/{mediaId}`는 완료된 미디어를 찾아 `302 Found`와 `Cache-Control: no-store`를 반환한다. 브라우저는 `Location`의 임시 S3 주소로 이동한다. 임시 주소는 브라우저의 네트워크 탭에서 확인할 수 있다. 만료된 뒤 다시 표시할 때는 상품 서비스 주소에서 새 임시 주소를 받는다.
-- 상품 게이트웨이 라우트에 이 경로가 포함된다. 브라우저의 일반 이미지 태그와 로그아웃 상태에서 표시하려면, Gateway 인증 설정에서 이 미디어 경로의 GET만 공개 허용한다.
+- 업로드 완료 응답의 `fileUrl`과 상품 이미지 URL은 `/api/v1/products/media/{fileId}` 를 가리킨다. 프론트엔드와 API 호스트가 다르면 `MEDIA_API_ORIGIN`에 게이트웨이의 전체 origin을 설정한다.
+- 상품 목록·상세의 `imageUrl`도 같은 경로로만 내린다. 라이브 `/api/v1/media/**` 는 쓰지 않는다. `fileId`는 `product_image.media_id` 또는 `image_path`(예: `product/{fileId}.jpg`)·`image_url`에서 추출한다.
+- `GET /api/v1/products/media/{fileId}`는 먼저 완료된 `product_media`를 찾고, 없으면 `product_image`의 `image_path`/`image_url`에서 `{fileId}`를 찾아 `image_path`를 S3 키로 Presigned GET `302`한다. 라이브 미디어로 넘기지 않는다.
+- 게이트웨이 `/api/v1/products/**` 라우트에 포함되며, 해당 GET만 공개 허용해야 한다.
 
-배포 후에는 로그아웃 상태에서 게이트웨이의 `GET /api/v1/products/media/{mediaId}`를 확인한다. `302`이면 브라우저가 임시 주소로 이동한다. `401`이면 게이트웨이 공개 GET 설정을, `302` 이후 이동한 주소에서 `403`이면 S3 읽기 권한과 URL 만료 여부를 확인한다.
+배포 후에는 로그아웃 상태에서 게이트웨이의 `GET /api/v1/products/media/{fileId}`를 확인한다. `302`이면 브라우저가 임시 주소로 이동한다. `401`이면 게이트웨이 공개 GET 설정을, `302` 이후 이동한 주소에서 `403`이면 S3 읽기 권한과 URL 만료 여부를 확인한다.
 
 ## 프론트엔드 연결 현황
 

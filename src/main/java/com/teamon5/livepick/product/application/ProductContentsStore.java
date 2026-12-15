@@ -41,13 +41,13 @@ class ProductContentsStore {
   private final ProductOptionValueRepository values;
   private final ProductOptionCombinationValueRepository links;
   private final ProductInventoryRepository inventory;
-
   private final ProductInventoryHistoryRepository history;
+  private final ProductMediaService mediaUrls;
 
   ProductContentsStore(ProductImageRepository images, ProductOptionCombinationRepository combinations,
       ProductOptionKeyRepository keys, ProductOptionValueRepository values,
       ProductOptionCombinationValueRepository links, ProductInventoryRepository inventory,
-      ProductInventoryHistoryRepository history) {
+      ProductInventoryHistoryRepository history, ProductMediaService mediaUrls) {
     this.history = history;
     this.images = images;
     this.combinations = combinations;
@@ -55,6 +55,7 @@ class ProductContentsStore {
     this.values = values;
     this.links = links;
     this.inventory = inventory;
+    this.mediaUrls = mediaUrls;
   }
 
   ProductContents get(long productId) {
@@ -147,8 +148,10 @@ class ProductContentsStore {
         image.sizeBytes(), type, representative, index, image.mediaId()));
   }
 
-  private static Image image(ProductImageEntity row) {
-    return new Image(row.getImageUuid(), row.getImageUrl(), row.getContentType(), row.getSizeBytes());
+  private Image image(ProductImageEntity row) {
+    return new Image(row.getImageUuid(),
+        mediaUrls.publicImageUrl(row.getMediaId(), row.getImageUrl(), row.getImagePath()),
+        row.getContentType(), row.getSizeBytes(), row.getMediaId());
   }
 
   private List<ProductOptionCombinationEntity> activeCombinations(Collection<Long> productIds) {

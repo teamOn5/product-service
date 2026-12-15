@@ -10,7 +10,9 @@ import static org.mockito.Mockito.when;
 import com.teamon5.livepick.product.application.port.out.ProductImageStorage;
 import com.teamon5.livepick.product.application.port.out.ProductImageStorage.Metadata;
 import com.teamon5.livepick.product.domain.ProductFailure;
+import com.teamon5.livepick.product.domain.models.ProductImageEntity;
 import com.teamon5.livepick.product.domain.models.ProductMedia;
+import com.teamon5.livepick.product.infrastructure.ProductImageRepository;
 import com.teamon5.livepick.product.infrastructure.ProductMediaRepository;
 import com.teamon5.livepick.product.infrastructure.ShopClient;
 import com.teamon5.livepick.product.presentation.ProductMediaController;
@@ -24,9 +26,10 @@ import org.junit.jupiter.api.Test;
 class ProductMediaServiceTest {
 
   private final ProductMediaRepository repository = mock(ProductMediaRepository.class);
+  private final ProductImageRepository images = mock(ProductImageRepository.class);
   private final ProductImageStorage storage = mock(ProductImageStorage.class);
   private final ProductMediaService service =
-      new ProductMediaService(repository, storage, mock(ShopClient.class), 300, 120, "");
+      new ProductMediaService(repository, images, storage, mock(ShopClient.class), 300, 120, "");
   private final UUID actor = UUID.randomUUID();
   private final UUID shop = UUID.randomUUID();
   private final UUID id = UUID.randomUUID();
@@ -63,9 +66,51 @@ class ProductMediaServiceTest {
   }
 
   @Test
+  void buildsPublicUrlFromImagePathFileId() {
+    UUID fileId = UUID.fromString("908df440-9ebe-4aff-bdfd-30d19a1966cb");
+    assertThat(service.publicImageUrl(null,
+        "/api/v1/products/media/" + fileId,
+        "product/" + fileId + ".jpg"))
+        .isEqualTo(ProductMediaService.READ_PATH + "/" + fileId);
+    assertThat(service.publicImageUrl(null,
+        "/api/v1/product/media/" + fileId,
+        "product/" + fileId + ".jpg"))
+        .isEqualTo(ProductMediaService.READ_PATH + "/" + fileId);
+  }
+
+  @Test
+  void redirectsUsingProductImagePathAsS3Key() {
+    UUID fileId = UUID.fromString("908df440-9ebe-4aff-bdfd-30d19a1966cb");
+    String objectKey = "product/" + fileId + ".jpg";
+    var image = ProductImageEntity.create(1L, "/api/v1/products/media/" + fileId,
+        "image/jpeg", 100, "PRODUCT", true, 0, null);
+    setImagePath(image, objectKey);
+    when(repository.findById(fileId)).thenReturn(Optional.empty());
+    when(images.findFirstByFileId(fileId.toString())).thenReturn(Optional.of(image));
+    var signed = URI.create("https://bucket.example.com/" + objectKey + "?signature=temporary");
+    when(storage.presignRead(objectKey, Duration.ofSeconds(120))).thenReturn(signed);
+
+    assertThat(service.getDownloadLocation(fileId)).isEqualTo(signed);
+  }
+
+  @Test
+  void rejectsWhenProductImageHasNoPathOrMedia() {
+    UUID fileId = UUID.randomUUID();
+    var image = ProductImageEntity.create(1L, "/api/v1/products/media/" + fileId,
+        "image/jpeg", 100, "PRODUCT", true, 0, null);
+    when(repository.findById(fileId)).thenReturn(Optional.empty());
+    when(images.findFirstByFileId(fileId.toString())).thenReturn(Optional.of(image));
+
+    assertThatThrownBy(() -> service.getDownloadLocation(fileId))
+        .isInstanceOf(ProductFailure.class).hasMessage("MEDIA_NOT_FOUND");
+    verifyNoInteractions(storage);
+  }
+
+  @Test
   void pendingMediaDoesNotGetASignedReadUrl() {
     var row = pending(Instant.now().plusSeconds(60));
     when(repository.findById(id)).thenReturn(Optional.of(row));
+    when(images.findFirstByFileId(id.toString())).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.getDownloadLocation(id))
         .isInstanceOf(ProductFailure.class).hasMessage("MEDIA_NOT_FOUND");
@@ -101,5 +146,15 @@ class ProductMediaServiceTest {
     when(repository.findForUpdateByIdAndShopUuidAndAccountId(id, shop, actor))
         .thenReturn(Optional.of(row));
     return row;
+  }
+
+  private static void setImagePath(ProductImageEntity image, String path) {
+    try {
+      var field = ProductImageEntity.class.getDeclaredField("imagePath");
+      field.setAccessible(true);
+      field.set(image, path);
+    } catch (ReflectiveOperationException exception) {
+      throw new IllegalStateException(exception);
+    }
   }
 }
