@@ -6,7 +6,6 @@ import com.teamon5.livepick.product.domain.ProductFailure.Kind;
 import jakarta.annotation.PreDestroy;
 import java.net.URI;
 import java.time.Duration;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
@@ -53,14 +52,8 @@ class S3ProductImageStorage implements ProductImageStorage {
     requireBucket();
     try {
       var signed = presigner.presignPutObject(request -> request.signatureDuration(ttl)
-          .putObjectRequest(put -> put.bucket(bucket).key(key).contentType(type).ifNoneMatch("*")));
-      Map<String, String> headers = new HashMap<>();
-      signed.signedHeaders().forEach((name, values) -> {
-        if (!"host".equalsIgnoreCase(name)) {
-          headers.put(name, String.join(",", values));
-        }
-      });
-      return new Upload(signed.url().toExternalForm(), Map.copyOf(headers));
+          .putObjectRequest(put -> put.bucket(bucket).key(key).contentType(type)));
+      return new Upload(signed.url().toExternalForm(), Map.of("Content-Type", type));
     } catch (SdkException ex) {
       throw new ProductFailure(Kind.MEDIA_STORAGE_UNAVAILABLE, ex);
     }

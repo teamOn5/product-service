@@ -4,11 +4,13 @@ import com.teamon5.livepick.product.application.ProductCatalog.ProductNotFound;
 import com.teamon5.livepick.product.domain.ProductFailure;
 import com.teamon5.livepick.product.application.ProductOptionService.OptionNotFound;
 import com.teamon5.livepick.product.domain.ProductInputException;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+@Order(0)
 @RestControllerAdvice(assignableTypes = {SellerProductController.class, PublicProductController.class,
     SellerProductOptionController.class, InternalProductController.class, InternalInventoryController.class,
     SellerInventoryController.class, InternalOrderInventoryController.class,

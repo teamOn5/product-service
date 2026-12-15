@@ -13,8 +13,8 @@
    }
    ```
 
-2. 응답의 `uploadUrl`로 프론트엔드가 파일을 직접 PUT한다. 기본 유효 시간은 300초다. URL을 그대로 사용하고 `requiredHeaders`의 값을 보낸다. `If-None-Match: *`는 이미 업로드한 객체의 덮어쓰기를 막는다.
-3. `POST /api/v1/seller/shops/{shopUuid}/products/media/{uploadId}/complete`를 본문 없이 호출한다. 서버가 S3의 객체 존재, 실제 크기와 Content-Type 메타데이터를 확인한다. 같은 완료 요청을 반복하면 기존 결과가 반환된다.
+2. 발급은 `201 Created`를 반환한다. 응답의 `data.uploadUrl`로 브라우저가 파일을 직접 PUT한다. 기본 유효 시간은 300초다. `data.requiredHeaders`의 `Content-Type`을 그대로 사용한다. 서비스의 Bearer 토큰은 URL 발급과 완료 API 요청에 사용한다.
+3. `POST /api/v1/seller/shops/{shopUuid}/products/media/{uploadId}/complete`를 `data.uploadId`로 본문 없이 호출한다. 서버가 S3의 객체 존재, 실제 크기와 Content-Type 메타데이터를 확인한다. 성공하면 `200 OK`와 `data.mediaId`, `data.fileUrl`을 반환한다. 같은 완료 요청을 반복하면 기존 미디어가 반환된다.
 4. 상품 등록·수정에 완료 응답의 `mediaId`를 전달한다. 대표, 일반, 상세 이미지에서 같은 형식을 사용한다.
 
    ```json
@@ -34,6 +34,14 @@
 - 상품 게이트웨이 라우트에 이 경로가 포함된다. 브라우저의 일반 이미지 태그와 로그아웃 상태에서 표시하려면, Gateway 인증 설정에서 이 미디어 경로의 GET만 공개 허용한다.
 
 배포 후에는 로그아웃 상태에서 게이트웨이의 `GET /api/v1/products/media/{mediaId}`를 확인한다. `302`이면 브라우저가 임시 주소로 이동한다. `401`이면 게이트웨이 공개 GET 설정을, `302` 이후 이동한 주소에서 `403`이면 S3 읽기 권한과 URL 만료 여부를 확인한다.
+
+## 프론트엔드 연결 현황
+
+`front-end`의 `uploadMedia.ts`는 파일을 브라우저에서 직접 PUT하고, 판매자 상품 서버 액션은 로그인 세션의 토큰을 사용한다. 확인한 `front-end` 기본 브랜치에서는 `API_MODE=api`일 때 상품 미디어 포트와 상품 등록이 미지원으로 반환된다. 미디어 어댑터에 있는 `/api/v1/seller/products/media`는 임시 경로다. 실제 발급·완료 호출에는 상품 화면이 이미 보유한 `shopUuid`를 사용한다.
+
+상품 화면에서 쓰는 `PRODUCT_THUMBNAIL`, `PRODUCT_DETAIL`, `PRODUCT_CONTENT`는 화면 분류다. 현재 상품 미디어 API는 `PRODUCT_IMAGE`를 받는다. 대표·상세 구분은 상품 등록 요청의 `representativeImage`, `detailImages`에서 표현한다. 파일 크기 제한은 API 기준 10 MiB다.
+
+확인한 `gateway-server`의 `develop`에는 라이브 미디어 공개 GET 규칙이 있으나 `/api/v1/products/media/{mediaId}`는 공개 GET 목록에 없다. 해당 규칙이 운영에도 같으면 일반 이미지 태그로 접근할 때 `302`에 도달하지 못한다.
 
 ## 로컬 설정
 
@@ -60,5 +68,5 @@ MEDIA_API_ORIGIN=
 - 개발에서는 self-hosted 러너 계정의 `.aws/config`와 `.aws/credentials`를 읽기 전용으로 마운트한다. 기본 프로필은 `livepick-dev`다. 운영은 EC2 IAM 역할을 사용한다.
 - 판매자 업로드가 쇼핑몰 소유권을 확인할 수 있도록 `PRODUCT_SHOP_BASE_URL`을 설정한다. 업로드한 미디어로 상품을 등록하려면 `PRODUCT_CATEGORY_BASE_URL`도 설정한다.
 - 서버 역할을 사용하는 환경에서는 AWS 프로필을 비워 SDK의 기본 자격 증명 체인을 사용한다. 버킷의 상품 키 범위에 `s3:PutObject`와 `s3:GetObject`가 필요하다. 누락된 객체를 404로 분류하려면 해당 범위의 `s3:ListBucket` 권한도 필요하다. 서명한 AWS 자격 증명이 먼저 만료되면 URL도 함께 만료된다.
-- S3 CORS에서 프론트엔드 origin, PUT, 서명된 업로드 헤더 `Content-Type`과 `If-None-Match`를 허용한다. DB 스키마를 직접 관리하는 환경에는 [상품 미디어 DDL](product-media.sql)을 적용한다.
+- S3 CORS에서 프론트엔드 origin, PUT, 업로드 헤더 `Content-Type`을 허용하는지 확인한다. DB 스키마를 직접 관리하는 환경에는 [상품 미디어 DDL](product-media.sql)을 적용한다.
 - 완료 API의 409는 미업로드·만료·메타데이터 불일치 상태다. 404는 현재 판매자와 쇼핑몰에 속하는 업로드가 없을 때 반환한다. 스토리지 설정·권한·연결에 문제가 있으면 503을 반환한다.
