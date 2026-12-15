@@ -30,7 +30,7 @@ public interface ProductImageRepository extends JpaRepository<ProductImageEntity
   default Optional<ProductImageEntity> findFirstByFileId(String fileId) {
     var matched = findByPathOrUrlContaining(fileId);
     if (!matched.isEmpty()) {
-      return Optional.of(matched.getFirst());
+      return Optional.of(matched.get(0));
     }
     try {
       return findFirstByMediaIdAndDeletedAtIsNull(UUID.fromString(fileId));
